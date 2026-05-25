@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add New Product</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f4; text-align: center; margin-top: 50px; }
+    .form-container { background: #fff; padding: 2rem; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); display: inline-block; }
+    input, button, textarea { margin: 10px 0; padding: 10px; border-radius: 5px; border: 1px solid #ccc; width: 90%; }
+    textarea { resize: vertical; min-height: 60px; }
+    button { background: #4CAF50; color: #fff; border: none; cursor: pointer; }
+    button:hover { background: #388e3c; }
+    #message { color: red; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="form-container">
+    <h2>Add New Product</h2>
+    <form id="addProductForm" enctype="multipart/form-data">
+      <input type="text" id="name" name="name" placeholder="Product Name" required><br>
+      <input type="number" id="cost" name="cost" placeholder="Product Cost" required step="0.01"><br>
+      <textarea id="description" name="description" placeholder="Product Description" required></textarea><br>
+      <input type="file" id="image" name="image" accept="image/*" required><br>
+      <button type="submit">Add Product</button>
+      <div id="message"></div>
+    </form>
+  </div>
+  <script>
+    document.getElementById('addProductForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const formData = new FormData(this);
+      const res = await fetch('/api/addProduct', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      const msg = document.getElementById('message');
+      if (data.success) {
+        msg.style.color = 'green';
+        msg.textContent = 'Product added successfully!';
+        this.reset();
+      } else {
+        msg.style.color = 'red';
+        msg.textContent = data.message;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Page</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(120deg, #e0f7fa 0%, #f8f9fa 100%);
+            min-height: 100vh;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .admin-container {
+            background: white;
+            padding: 2.5rem 2rem 2rem 2rem;
+            border-radius: 18px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+            min-width: 340px;
+            text-align: center;
+        }
+        .admin-container h2 {
+            color: #00796b;
+            margin-bottom: 2rem;
+            font-size: 2rem;
+            letter-spacing: 1px;
+        }
+        .admin-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+        }
+        .admin-actions a {
+            background: linear-gradient(90deg, #00796b 60%, #0288d1 100%);
+            color: #fff;
+            text-decoration: none;
+            padding: 0.9rem 0;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: 500;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+            transition: background 0.3s, transform 0.2s;
+        }
+        .admin-actions a:hover {
+            background: linear-gradient(90deg, #0288d1 60%, #00796b 100%);
+            transform: translateY(-2px) scale(1.03);
+        }
+        .admin-icon {
+            width: 200px;
+            margin-bottom: 1.2rem;
+        }
+
+        a {
+            color: #d10e0e;
+            text-decoration: none;
+            font-size: 1rem;
+            margin-top: 1rem;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-container">
+        <img src="images/logo4.png" alt="Admin Logo" class="admin-icon" />
+        <h2>Welcome, Admin</h2>
+        <div class="admin-actions">
+            <a href="addProduct.html">Add New Product</a>
+            <a href="productList.html">View All Products</a>
+            <a href="history.html">View Customer Order</a>
+        </div>
+        <div>
+            <a href="login.html">Back to Login</a>
+        </div>
+    </div>
+</body>
+</html>

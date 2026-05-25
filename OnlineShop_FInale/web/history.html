@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order History</title>
+    <link href="history.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <h2>Order History</h2>
+        <div id="history-list"></div>
+        <a href="index.html" class="back-btn">Back to Admin Page</a>
+    </div>
+    <script>
+    // Fetch and display order history
+    async function loadHistory() {
+        const res = await fetch('/api/history');
+        const data = await res.json();
+        const list = document.getElementById('history-list');
+        if (!data.success || !data.orders.length) {
+            list.innerHTML = '<p>No order history found.</p>';
+            return;
+        }
+        data.orders.forEach(order => {
+            let html = `<div style='border:1px solid #ccc;padding:16px;margin-bottom:24px;border-radius:8px;'>`;
+            html += `<strong>Order ID:</strong> ${order.id}<br>`;
+            html += `<strong>Full Name:</strong> ${order.fullName}<br>`;
+            html += `<strong>Phone Number:</strong> ${order.phoneNumber}<br>`;
+            html += `<strong>Delivery Address:</strong> ${order.deliveryAddress}<br>`;
+            if (order.message) html += `<strong>Message:</strong> ${order.message}<br>`;
+            html += `<strong>Shipping Option:</strong> ${order.shippingOption}<br>`;
+            html += `<strong>Products:</strong><ul>`;
+            order.products.forEach(p => {
+                html += `<li>${p.productName} x ${p.quantity} (RM${parseFloat(p.unitPrice).toFixed(2)} each, Subtotal: RM${parseFloat(p.itemSubtotal).toFixed(2)})</li>`;
+            });
+            html += `</ul>`;
+            html += `<strong>Total Quantity:</strong> ${order.totalQty}<br>`;
+            html += `<strong>Total Cost:</strong> RM${parseFloat(order.totalCost).toFixed(2)}<br>`;
+            html += `<strong>Date:</strong> ${new Date(order.created_at).toLocaleString()}<br>`;
+            html += `</div>`;
+            list.innerHTML += html;
+        });
+    }
+    loadHistory();
+    </script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Product | Online Shopping</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+</head>
+
+<body>
+  <div class="container">
+    <div class="navbar">
+      <div class="logo">
+        <img src="images/logo4.png" width="150" alt="Logo" />
+      </div>
+      <nav>
+        <ul id="MenuItems">
+          <li><a href="homepage.jsp">Home</a></li>
+          <li><a href="product.jsp">Product</a></li>
+          <li><a href="#">About</a></li>
+          <li><a href="#">Contact</a></li>
+          <li><a href="login.jsp">Account</a></li>
+        </ul>
+        <img src="images/cart.png" width="30" height="30" alt="Cart Icon" />
+        <img src="images/menu.png" alt="Menu Icon" class="menu-icon" onclick="menutoggle()" />
+      </nav>
+    </div>
+  </div>
+
+  <!-- Single Product Details -->
+  <div class="small-container">
+    <div class="row">
+      <div class="col-2">
+        <img src="images/vaultpipe.jpg" width="100%">
+      </div>
+      <div class="col-2">
+        <p>Placeholder</p>
+        <h1>Placeholder Product</h1>
+        <h4>RM 89.99</h4>
+        <select>
+          <option value="">Select Option</option>
+          <option value="">Select Option</option>
+        </select>
+        <input type="number" value="1">
+        <a href="#" class="button">Add to Cart</a>
+        <h3>Product Details <i class="fa fa-indent"></i></h3><br>
+        <p>Information about the product</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- JS -->
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const addToCartBtn = document.querySelector(".button");
+      addToCartBtn.addEventListener("click", function (e) {
+        e.preventDefault();
+
+        const productName = document.querySelector("h1").innerText;
+        const productPrice = parseFloat(document.querySelector("h4").innerText.replace("RM", ""));
+        const productQty = parseInt(document.querySelector("input[type='number']").value);
+        const productImg = document.querySelector(".col-2 img").getAttribute("src");
+
+        const cartItem = {
+          name: productName,
+          price: productPrice,
+          quantity: productQty,
+          image: productImg
+        };
+
+        let cart = JSON.parse(localStorage.getItem("cart")) || [];
+        const existing = cart.find(item => item.name === cartItem.name);
+
+        if (existing) {
+          existing.quantity += productQty;
+        } else {
+          cart.push(cartItem);
+        }
+
+        localStorage.setItem("cart", JSON.stringify(cart));
+        window.location.href = "cart.jsp";
+      });
+    });
+  </script>
+</body>
+</html>
+
+
+

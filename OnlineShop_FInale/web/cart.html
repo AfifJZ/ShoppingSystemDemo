@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shopping Cart</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <style>
+    body { font-family: 'Inter', Arial, sans-serif; background: #fff; margin: 0; }
+    .cart-container { max-width: 1200px; margin: 40px auto; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); padding: 0 0 40px 0; }
+    .cart-title { text-align: center; font-size: 2em; font-weight: bold; margin: 40px 0 32px 0; color: #0a1831; letter-spacing: 1px; }
+    .cart-table-wrap { border-top: 2px solid #eee; border-bottom: 2px solid #eee; }
+    .cart-table { width: 100%; border-collapse: collapse; background: #fff; }
+    .cart-table tr { border-bottom: 1px solid #eee; }
+    .cart-table td { padding: 18px 0; text-align: left; vertical-align: middle; font-size: 1.1em; }
+    .cart-table td img { width: 90px; height: 60px; object-fit: contain; border-radius: 4px; background: #fafafa; }
+    .cart-table td.cart-product-name { font-weight: bold; color: #0a1831; font-size: 1.15em; }
+    .cart-table td.cart-qty { text-align: center; color: #0a1831; font-weight: 500; font-size: 1.1em; }
+    .cart-table td.cart-remove { text-align: center; }
+    .cart-table td.cart-remove-btn { color: #8a8a8a; font-size: 1.3em; cursor: pointer; transition: color 0.2s; }
+    .cart-table td.cart-remove-btn:hover { color: #d32f2f; }
+    .cart-table td.cart-price, .cart-table td.cart-subtotal { color: #222; font-weight: 500; text-align: right; }
+    .cart-summary-row { display: flex; justify-content: flex-end; align-items: center; margin: 32px 0 0 0; padding-right: 40px; font-size: 1.25em; }
+    .cart-total-label { margin-right: 12px; color: #222; font-weight: bold; }
+    .cart-total-value { color: #0a1831; font-weight: bold; font-size: 1.25em; }
+    .cart-checkout-btn { display: block; width: 100%; max-width: 600px; margin: 32px auto 0 auto; padding: 18px 0; border-radius: 8px; border: none; background: #0a1831; color: #fff; font-size: 1.25em; font-weight: bold; cursor: pointer; transition: background 0.2s; letter-spacing: 0.5px; }
+    .cart-checkout-btn:disabled { background: #aaa; }
+    #message { text-align: center; margin-top: 18px; font-weight: bold; }
+    @media (max-width: 800px) {
+      .cart-container { padding: 0 8px 40px 8px; }
+      .cart-summary-row { padding-right: 10px; }
+      .cart-table td img { width: 60px; height: 40px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="navbar">
+      <div class="logo">
+        <img src="images/logo4.png" width="150" alt="Logo" />
+      </div>
+      <nav>
+        <ul id="MenuItems">
+          <li><a href="homepage.html">Home</a></li>
+          <li><a href="product.html">Product</a></li>
+          <!-- <li><a href="#">About</a></li>
+          <li><a href="#">Contact</a></li> -->
+          <li><a href="login.html">Account</a></li>
+          <li><a href="#" id="logoutNavBtn" style="display:none;">Logout</a></li>
+        </ul>
+        
+        <img src="images/menu.png" alt="Menu Icon" class="menu-icon" onclick="menutoggle()" />
+      </nav>
+    </div>
+  </div>
+  <div class="cart-container">
+    <h2 class="cart-title">Cart</h2>
+    <div class="cart-table-wrap">
+      <table class="cart-table" id="cartTable">
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="cart-summary-row">
+      <div class="cart-total-label">Total:</div>
+      <div class="cart-total-value" id="cartTotal">€0.00</div>
+    </div>
+    <button class="cart-checkout-btn" id="checkoutBtn">Continue to Checkout</button>
+    <div id="message"></div>
+  </div>
+  <div class="footer">
+    <div class="container">
+      <div class="row">
+        <div class="footer-col-1">
+          <h3>Download Our App</h3>
+          <p>Download App for Android and iOS</p>
+          <div class="app-logo">
+            <img src="images/appstore.png" alt="App Store" />
+            <img src="images/playstore.png" alt="Play Store" />
+          </div>
+        </div>
+        <div class="footer-col-2">
+          <img src="images/logo4.png" alt="Logo" />
+          <p>Empowering your tool shopping experience.</p>
+        </div>
+        <div class="footer-col-3">
+          <h3>Useful Links</h3>
+          <ul>
+            <li>Coupons</li>
+            <li>Blog Post</li>
+            <li>Return Policy</li>
+            <li>Join Affiliate</li>
+          </ul>
+        </div>
+        <div class="footer-col-4">
+          <h3>Follow Us</h3>
+          <ul>
+            <li>Facebook</li>
+            <li>Twitter</li>
+            <li>Instagram</li>
+            <li>YouTube</li>
+          </ul>
+        </div>
+      </div>
+      <hr />
+      <p class="copyright">Copyright 2025 - Assignment APP</p>
+    </div>
+  </div>
+  <script>
+    function menutoggle() {
+      var MenuItems = document.getElementById("MenuItems");
+      MenuItems.style.maxHeight = MenuItems.style.maxHeight === "0px" ? "200px" : "0px";
+    }
+    function getCart() {
+      return JSON.parse(localStorage.getItem('cartItems') || '[]');
+    }
+    function setCart(cart) {
+      localStorage.setItem('cartItems', JSON.stringify(cart));
+    }
+    function removeFromCart(id) {
+      let cart = getCart();
+      cart = cart.filter(item => item.id != id);
+      setCart(cart);
+      renderCart();
+    }
+    async function renderCart() {
+      const cart = getCart();
+      const tbody = document.querySelector('#cartTable tbody');
+      tbody.innerHTML = '';
+      let total = 0;
+      if (cart.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:40px 0;color:#888;font-size:1.2em;">Your cart is empty.</td></tr>';
+        document.getElementById('cartTotal').textContent = 'RM0.00';
+        document.getElementById('checkoutBtn').disabled = true;
+        return;
+      }
+      const res = await fetch('/api/products');
+      const data = await res.json();
+      if (!data.success) return;
+      cart.forEach(item => {
+        const product = data.products.find(p => p.id == item.id);
+        if (product) {
+          const subtotal = parseFloat(product.cost) * item.quantity;
+          total += subtotal;
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><img src="/uploads/${product.image}" alt="Product Image"></td>
+            <td class="cart-product-name">${product.name}</td>
+            <td class="cart-qty">x${item.quantity}</td>
+            <td class="cart-remove"><span class="cart-remove-btn" onclick="removeFromCart(${product.id})">&#128465;</span></td>
+            <td class="cart-price">RM${parseFloat(product.cost).toFixed(2)}</td>
+          `;
+          tbody.appendChild(tr);
+        }
+      });
+      document.getElementById('cartTotal').textContent = `RM${total.toFixed(2)}`;
+      document.getElementById('checkoutBtn').disabled = false;
+    }
+    function isLoggedIn() {
+      // Check for a login flag in localStorage (set after successful login)
+      return localStorage.getItem('isLoggedIn') === 'true';
+    }
+    function setLoggedIn() {
+      localStorage.setItem('isLoggedIn', 'true');
+    }
+    function setLoggedOut() {
+      localStorage.removeItem('isLoggedIn');
+    }
+    document.getElementById('checkoutBtn').onclick = async function() {
+      if (!isLoggedIn()) {
+        window.location.href = 'login.html';
+        return;
+      }
+      const cart = getCart();
+      if (cart.length === 0) return;
+      // Fetch full product details for checkout
+      const res = await fetch('/api/products');
+      const data = await res.json();
+      if (!data.success) return;
+      // Merge cart with product details
+      const checkoutItems = cart.map(item => {
+        const product = data.products.find(p => p.id == item.id);
+        return product ? {
+          id: product.id,
+          name: product.name,
+          cost: product.cost,
+          price: product.price || product.cost,
+          quantity: item.quantity,
+          image: product.image
+        } : null;
+      }).filter(Boolean);
+      localStorage.setItem('checkoutItems', JSON.stringify(checkoutItems));
+      window.location.href = 'checkout.html';
+    };
+    renderCart();
+    // Show/hide logout button based on login status
+    function isLoggedIn() {
+      return localStorage.getItem('isLoggedIn') === 'true';
+    }
+    function setLoggedOut() {
+      localStorage.removeItem('isLoggedIn');
+      localStorage.removeItem('userId');
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+      var logoutBtn = document.getElementById('logoutNavBtn');
+      if (logoutBtn) {
+        if (isLoggedIn()) {
+          logoutBtn.style.display = 'inline-block';
+        } else {
+          logoutBtn.style.display = 'none';
+        }
+        logoutBtn.onclick = function(e) {
+          e.preventDefault();
+          setLoggedOut();
+          window.location.href = 'login.html';
+        };
+      }
+    });
+  </script>
+</body>
+</html>

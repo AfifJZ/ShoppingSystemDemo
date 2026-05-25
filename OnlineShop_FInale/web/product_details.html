@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Product | Online Shopping</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+</head>
+
+<body>
+  <div class="container">
+    <div class="navbar">
+      <div class="logo">
+        <img src="images/logo4.png" width="150" alt="Logo" />
+      </div>
+      <nav>
+        <ul id="MenuItems">
+          <li><a href="homepage.html">Home</a></li>
+          <li><a href="product.html">Product</a></li>
+          <!-- <li><a href="#">About</a></li>
+          <li><a href="#">Contact</a></li> -->
+          <li><a href="login.html">Account</a></li>
+          <li><a href="#" id="logoutNavBtn" style="display:none;">Logout</a></li>
+        </ul>
+        <a href="cart.html" id="cartIconLink">
+          <img src="images/cart.png" width="30" height="30" alt="Cart Icon" />
+        </a>
+        <img src="images/menu.png" alt="Menu Icon" class="menu-icon" onclick="menutoggle()" />
+      </nav>
+    </div>
+  </div>
+  <!-- Single Product Details -->
+  <div class="small-container">
+    <!-- <a href="product.html" class="back-link">&larr; Back to Products</a> -->
+    <div class="product-details-container" id="productDetails">
+      <!-- Product details will be loaded here -->
+    </div>
+    <div class="recommend-title" style="margin:48px 0 16px 0;font-size:1.3em;font-weight:bold;color:#333;">Recommended for you</div>
+    <div class="recommend-grid" id="recommendGrid"></div>
+  </div>
+  <div class="footer">
+    <div class="container">
+      <div class="row">
+        <div class="footer-col-1">
+          <h3>Download Our App</h3>
+          <p>Download App for Android and iOS</p>
+          <div class="app-logo">
+            <img src="images/appstore.png" alt="App Store" />
+            <img src="images/playstore.png" alt="Play Store" />
+          </div>
+        </div>
+        <div class="footer-col-2">
+          <img src="images/logo4.png" alt="Logo" />
+          <p>Empowering your tool shopping experience.</p>
+        </div>
+        <div class="footer-col-3">
+          <h3>Useful Links</h3>
+          <ul>
+            <li>Coupons</li>
+            <li>Blog Post</li>
+            <li>Return Policy</li>
+            <li>Join Affiliate</li>
+          </ul>
+        </div>
+        <div class="footer-col-4">
+          <h3>Follow Us</h3>
+          <ul>
+            <li>Facebook</li>
+            <li>Twitter</li>
+            <li>Instagram</li>
+            <li>YouTube</li>
+          </ul>
+        </div>
+      </div>
+      <hr />
+      <p class="copyright">Copyright 2025 - Assignment APP</p>
+    </div>
+  </div>
+  <style>
+    .product-details-container {
+      max-width: 1100px;
+      margin: 40px auto;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      padding: 40px 48px;
+      display: flex;
+      gap: 48px;
+      align-items: stretch;
+    }
+    .product-details-image {
+      flex: 1.2;
+      max-width: 480px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .product-details-image img {
+      width: 100%;
+      max-width: 420px;
+      height: 380px;
+      border-radius: 12px;
+      object-fit: contain;
+      background: #f4f4f4;
+      padding: 18px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    }
+    .product-details-info {
+      flex: 2;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .product-details-info h2 {
+      margin-top: 0;
+      color: #222;
+      font-size: 2.1em;
+    }
+    .product-details-info .price {
+      color: #e74c3c;
+      font-size: 1.5em;
+      font-weight: bold;
+      margin: 18px 0 14px 0;
+    }
+    .product-details-info p {
+      color: #444;
+      font-size: 1.15em;
+      margin-bottom: 18px;
+    }
+    .back-link {
+      display: inline-block;
+      margin-bottom: 24px;
+      color: #1976d2;
+      text-decoration: none;
+      font-weight: bold;
+    }
+    .back-link:hover {
+      text-decoration: underline;
+    }
+    .add-to-cart-btn {
+      background: #e74c3c;
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      padding: 10px 24px;
+      cursor: pointer;
+      margin-top: 18px;
+      font-size: 1.1em;
+    }
+    .add-to-cart-btn:disabled {
+      background: #aaa;
+    }
+    .qty-input {
+      width: 70px;
+      padding: 6px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      margin-left: 10px;
+      font-size: 1.1em;
+    }
+    .recommend-title {
+      margin-top: 48px;
+      margin-bottom: 16px;
+      font-size: 1.3em;
+      font-weight: bold;
+      color: #333;
+    }
+    .recommend-grid {
+      display: flex;
+      gap: 32px;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      margin-bottom: 32px;
+    }
+    .recommend-card {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+      width: 260px;
+      padding: 18px 18px 24px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      position: relative;
+      text-align: left;
+    }
+    .recommend-card a {
+      width: 100%;
+      display: block;
+      background: #fafafa;
+      border-bottom: 1px solid #eee;
+      padding: 18px 18px 0 18px;
+      min-height: 160px;
+      box-sizing: border-box;
+    }
+    .recommend-card img {
+      width: 100%;
+      height: 120px;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+    }
+    .recommend-title-text {
+      font-size: 1.05em;
+      color: #888;
+      margin: 10px 0 4px 0;
+      font-family: 'Share Tech', sans-serif;
+    }
+    .recommend-price {
+      color: #e74c3c;
+      font-size: 1.1em;
+      font-weight: bold;
+      margin-bottom: 0;
+    }
+  </style>
+  <script>
+    function menutoggle() {
+      var MenuItems = document.getElementById("MenuItems");
+      MenuItems.style.maxHeight = MenuItems.style.maxHeight === "0px" ? "200px" : "0px";
+    }
+    // Get product id from URL
+    function getQueryParam(name) {
+      const url = new URL(window.location.href);
+      return url.searchParams.get(name);
+    }
+    const productId = getQueryParam('id');
+    let allProducts = [];
+    async function fetchProductDetails() {
+      if (!productId) {
+        document.getElementById('productDetails').innerHTML = '<p>Product not found.</p>';
+        return;
+      }
+      const res = await fetch('/api/products');
+      const data = await res.json();
+      if (!data.success) {
+        document.getElementById('productDetails').innerHTML = '<p>Failed to load product details.</p>';
+        return;
+      }
+      allProducts = data.products;
+      const product = allProducts.find(p => p.id == productId);
+      if (!product) {
+        document.getElementById('productDetails').innerHTML = '<p>Product not found.</p>';
+        return;
+      }
+      document.getElementById('productDetails').innerHTML = `
+        <div class="product-details-image">
+          <img src="/uploads/${product.image}" alt="${product.name}">
+        </div>
+        <div class="product-details-info">
+          <h2>${product.name}</h2>
+          <div class="price">RM ${parseFloat(product.cost).toFixed(2)}</div>
+          <p>${product.description || ''}</p>
+          <label for="qty">Quantity:</label>
+          <input type="number" id="qty" class="qty-input" min="1" value="1">
+          <button class="add-to-cart-btn" id="addToCartBtn">Add to Cart</button>
+        </div>
+      `;
+      document.getElementById('addToCartBtn').onclick = function() {
+        const qty = parseInt(document.getElementById('qty').value) || 1;
+        let cart = JSON.parse(localStorage.getItem('cartItems') || '[]');
+        const idx = cart.findIndex(item => item.id == product.id);
+        if (idx > -1) {
+          cart[idx].quantity += qty;
+        } else {
+          cart.push({ id: product.id, quantity: qty });
+        }
+        localStorage.setItem('cartItems', JSON.stringify(cart));
+        // Show notification
+        let notif = document.createElement('div');
+        notif.textContent = 'Added to cart!';
+        notif.style.position = 'fixed';
+        notif.style.top = '30px';
+        notif.style.right = '30px';
+        notif.style.background = '#2e7d32';
+        notif.style.color = '#fff';
+        notif.style.padding = '16px 28px';
+        notif.style.borderRadius = '8px';
+        notif.style.fontSize = '1.1em';
+        notif.style.boxShadow = '0 2px 8px rgba(0,0,0,0.12)';
+        notif.style.zIndex = 9999;
+        document.body.appendChild(notif);
+        setTimeout(() => notif.remove(), 1800);
+      };
+      renderRecommendations(product.id);
+    }
+    function renderRecommendations(currentId) {
+      if (!Array.isArray(allProducts) || allProducts.length < 2) {
+        document.getElementById('recommendGrid').innerHTML = '<div>No recommendations available.</div>';
+        return;
+      }
+      // Filter out current product
+      const filtered = allProducts.filter(p => p.id != currentId);
+      // Shuffle and pick 3
+      const shuffled = filtered.sort(() => 0.5 - Math.random());
+      const picks = shuffled.slice(0, 3);
+      document.getElementById('recommendGrid').innerHTML = picks.map(p => `
+        <div class="recommend-card">
+          <a href="/product_details.html?id=${p.id}">
+            <img src="/uploads/${p.image}" alt="${p.name}">
+          </a>
+          <div class="recommend-title-text">${p.name}</div>
+          <div class="recommend-price">RM ${parseFloat(p.cost).toFixed(2)}</div>
+        </div>
+      `).join('');
+    }
+    fetchProductDetails();
+    // Show/hide logout button based on login status
+    function isLoggedIn() {
+      return localStorage.getItem('isLoggedIn') === 'true';
+    }
+    function setLoggedOut() {
+      localStorage.removeItem('isLoggedIn');
+      localStorage.removeItem('userId');
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+      var logoutBtn = document.getElementById('logoutNavBtn');
+      if (logoutBtn) {
+        if (isLoggedIn()) {
+          logoutBtn.style.display = 'inline-block';
+        } else {
+          logoutBtn.style.display = 'none';
+        }
+        logoutBtn.onclick = function(e) {
+          e.preventDefault();
+          setLoggedOut();
+          window.location.href = 'login.html';
+        };
+      }
+    });
+  </script>
+</body>
+</html>
+
+
+

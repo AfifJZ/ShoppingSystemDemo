@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add New Product</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(120deg, #e0f7fa 0%, #f8f9fa 100%);
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+    }
+    .form-container {
+      background: #fff;
+      padding: 2.5rem 2rem 2rem 2rem;
+      border-radius: 18px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+      min-width: 340px;
+      margin-top: 60px;
+      text-align: center;
+    }
+    .form-container h2 {
+      color: #00796b;
+      margin-bottom: 2rem;
+      font-size: 2rem;
+      letter-spacing: 1px;
+    }
+    input, button, textarea {
+      margin: 12px 0;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #ccc;
+      width: 95%;
+      font-size: 1rem;
+      transition: border 0.2s;
+    }
+    input:focus, textarea:focus {
+      border: 1.5px solid #0288d1;
+      outline: none;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 70px;
+    }
+    button {
+      background: linear-gradient(90deg, #00796b 60%, #0288d1 100%);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 1.1rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+      transition: background 0.3s, transform 0.2s;
+    }
+    button:hover {
+      background: linear-gradient(90deg, #0288d1 60%, #00796b 100%);
+      transform: translateY(-2px) scale(1.03);
+    }
+    #message {
+      color: #d32f2f;
+      margin-top: 10px;
+      font-weight: 500;
+    }
+    .form-icon {
+      width: 160px;
+      margin-bottom: 1.2rem;
+      transition: width 0.2s;
+    }
+    .exit-btn {
+      margin-top: 1.2rem;
+      background: linear-gradient(90deg, #d32f2f 60%, #ff7043 100%);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0.7rem 0;
+      width: 95%;
+      font-size: 1.08rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+      transition: background 0.3s, transform 0.2s;
+    }
+    .exit-btn:hover {
+      background: linear-gradient(90deg, #ff7043 60%, #d32f2f 100%);
+      transform: translateY(-2px) scale(1.03);
+    }
+  </style>
+</head>
+<body>
+  <div class="form-container">
+    <img src="images/logo4.png" alt="Add Product" class="form-icon" />
+    <h2>Add New Product</h2>
+    <form id="addProductForm" enctype="multipart/form-data">
+      <input type="text" id="name" name="name" placeholder="Product Name" required><br>
+      <input type="number" id="cost" name="cost" placeholder="Product Cost" required step="0.01"><br>
+      <textarea id="description" name="description" placeholder="Product Description" required></textarea><br>
+      <input type="file" id="image" name="image" accept="image/*" required><br>
+      <button type="submit">Add Product</button>
+      <div id="message"></div>
+    </form>
+    <button class="exit-btn" onclick="window.location.href='index.html'">Exit</button>
+  </div>
+  <script>
+    document.getElementById('addProductForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const formData = new FormData(this);
+      const res = await fetch('/api/addProduct', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      const msg = document.getElementById('message');
+      if (data.success) {
+        msg.style.color = 'green';
+        msg.textContent = 'Product added successfully!';
+        this.reset();
+      } else {
+        msg.style.color = 'red';
+        msg.textContent = data.message;
+      }
+    });
+  </script>
+</body>
+</html>

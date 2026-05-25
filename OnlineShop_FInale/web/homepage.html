@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Online Shopping</title>
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+</head>
+<body>
+  <!-- Header -->
+  <div class="header">
+    <div class="container">
+      <div class="navbar">
+        <div class="logo">
+          <img src="images/logo4.png" width="150" alt="Logo" />
+        </div>
+        <nav>
+          <ul id="MenuItems">
+            <li><a href="homepage.html">Home</a></li>
+            <li><a href="product.html">Product</a></li>
+            <!-- <li><a href="#">About</a></li>
+            <li><a href="#">Contact</a></li> -->
+            <li><a href="login.html">Account</a></li>
+            <li><a href="#" id="logoutNavBtn" style="display:none;">Logout</a></li>
+          </ul>
+          <a href="cart.html" id="cartIconLink">
+          <img src="images/cart.png" width="30" height="30" alt="Cart Icon" />
+        </a>
+          <img src="images/menu.png" alt="Menu Icon" class="menu-icon" onclick="menutoggle()" />
+        </nav>
+      </div>
+      <div class="row">
+        <div class="col-2">
+          <h1>Buy Your Tools</h1>
+          <p>Explore a wide range of quality tools to get your job done right.</p>
+          <a href="product.html" class="button">Explore Now &#8594;</a>
+        </div>
+        <div class="col-2">
+          <img src="images/home1.jpg" alt="Banner Image" />
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Feature Categories -->
+  <div class="categories">
+    <div class="small-container">
+      <div class="row">
+        <div class="col-3"><img src="images/category1.jpg" alt="Category 1" /></div>
+        <div class="col-3"><img src="images/category2.jpg" alt="Category 2" /></div>
+        <div class="col-3"><img src="images/category3.jpg" alt="Category 3" /></div>
+      </div>
+    </div>
+  </div>
+  <!-- Featured Products -->
+  <div class="small-container">
+    <h2 class="title">Featured Products</h2>
+    <div class="products-grid" id="featuredProductsGrid"></div>
+    <script>
+      async function fetchFeaturedProducts() {
+        const res = await fetch('/api/products');
+        const data = await res.json();
+        const grid = document.getElementById('featuredProductsGrid');
+        grid.innerHTML = '';
+        let productsData = data.success ? data.products : [];
+        // Show only product number 5 until 8 (by id descending)
+        productsData = productsData.sort((a, b) => b.id - a.id);
+        let filtered = [];
+        if (productsData.length >= 8) {
+          filtered = productsData.slice(4, 8); // index 4 to 7 (5th to 8th)
+        } else if (productsData.length >= 5) {
+          filtered = productsData.slice(4);
+        }
+        if (filtered.length > 0) {
+          const row = document.createElement('div');
+          row.className = 'row';
+          filtered.forEach(p => {
+            const card = document.createElement('div');
+            card.className = 'product-card';
+            card.innerHTML = `
+              <a href="/product_details.html?id=${p.id}">
+                <img src="/uploads/${p.image}" alt="Product Image">
+              </a>
+              <div class="product-info">
+                <div class="product-title">${p.name}</div>
+                <div class="product-rating">
+                  <span style="color: #e74c3c; font-size: 1.2em;">
+                    <i class="fa fa-star"></i>
+                    <i class="fa fa-star"></i>
+                    <i class="fa fa-star"></i>
+                    <i class="fa fa-star"></i>
+                    <i class="fa fa-star"></i>
+                  </span>
+                </div>
+                <div class="price">RM ${parseFloat(p.cost).toFixed(2)}</div>
+              </div>
+            `;
+            row.appendChild(card);
+          });
+          grid.appendChild(row);
+        } else {
+          grid.innerHTML = '<div>No products found.</div>';
+        }
+      }
+      fetchFeaturedProducts();
+    </script>
+    <style>
+      .products-grid { width: 100%; margin-top: 40px; }
+      .products-grid .row { display: flex; flex-wrap: nowrap; gap: 40px; justify-content: flex-start; }
+      .product-card { background: #fff; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); overflow: hidden; text-align: left; transition: transform 0.3s ease; padding: 0 0 16px 0; width: 320px; min-height: 320px; display: flex; flex-direction: column; align-items: flex-start; }
+      .product-card a { width: 100%; display: block; background: #fafafa; border-bottom: 1px solid #eee; padding: 24px 24px 0 24px; min-height: 200px; box-sizing: border-box; }
+      .product-card img { width: 100%; height: 180px; object-fit: contain; display: block; margin: 0 auto; }
+      .product-info { padding: 16px 24px 0 24px; width: 100%; }
+      .product-title { font-size: 1.1em; color: #888; margin-bottom: 4px; font-family: 'Share Tech', sans-serif; }
+      .product-rating { margin-bottom: 4px; }
+      .price { color: #1a1a1a; font-size: 1.1em; font-weight: bold; margin-bottom: 0; }
+    </style>
+    <!-- Latest Products -->
+     <br><br>
+    <h2 class="title">Latest Products</h2>
+    <div class="products-grid" id="latestProductsGrid"></div>
+    <script>
+      async function fetchLatestProducts() {
+        const res = await fetch('/api/products');
+        const data = await res.json();
+        const grid = document.getElementById('latestProductsGrid');
+        grid.innerHTML = '';
+        let productsData = data.success ? data.products : [];
+        // Show only the top 4 products (by id descending) - same as featured
+        productsData = productsData.sort((a, b) => b.id - a.id).slice(0, 4);
+        if (productsData.length > 0) {
+          const row = document.createElement('div');
+          row.className = 'row';
+          productsData.forEach(p => {
+            const card = document.createElement('div');
+            card.className = 'product-card';
+            card.innerHTML = `
+              <a href="/product_details.html?id=${p.id}">
+                <img src="/uploads/${p.image}" alt="Product Image">
+              </a>
+              <div class="product-info">
+                <div class="product-title">${p.name}</div>
+                <div class="product-rating">
+                  <span style="color: #e74c3c; font-size: 1.2em;">
+                    <i class="fa fa-star"></i>
+                    <i class="fa fa-star"></i>
+                    <i class="fa fa-star"></i>
+                    <i class="fa fa-star"></i>
+                    <i class="fa fa-star"></i>
+                  </span>
+                </div>
+                <div class="price">RM ${parseFloat(p.cost).toFixed(2)}</div>
+              </div>
+            `;
+            row.appendChild(card);
+          });
+          grid.appendChild(row);
+        } else {
+          grid.innerHTML = '<div>No products found.</div>';
+        }
+      }
+      fetchLatestProducts();
+    </script>
+  </div>
+  <!-- Offer -->
+  <div class="offer">
+    <div class="small-container">
+      <div class="row">
+        <div class="col-2"><img src="images/shotgun.jpg" class="offer-img" alt="Smart Shotgun" /></div>
+        <div class="col-2">
+          <p>The Future of Fastening is Available Soon!</p>
+          <h1>Smart Shotgun Nail (SSN-5000)</h1>
+          <small>The Smart Shotgun Nail is a cutting-edge hardware innovation that combines precision engineering with smart technology. Designed for professionals and DIYers alike, the SSN-5000 features sensor-guided alignment, ensuring perfect nail placement every time. 
+            It uses compressed coil energy to drive the nail into a variety of surfaces — wood, drywall, concrete — with minimal recoil and maximum hold strength.</small><br />
+          <br><a href="" class="" style="color: #e74c3c;">Will Be Available Soon &#8594;</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Testimonial -->
+  <div class="testimonial">
+    <div class="small-container">
+      <div class="row">
+        <div class="col-3">
+          <i class="fa fa-quote-left"></i>
+          <p>"Buying hardware online saves me so much time. I can compare prices easily and read product specs without driving to multiple stores."</p>
+          <div class="rating"><i class="fa fa-star"></i><i class="fa fa-star"></i><i class="fa fa-star"></i><i class="fa fa-star"></i><i class="fa fa-star-o"></i></div>
+          <img src="images/people1.jpg" alt="Customer 1" />
+          <h3>Malik Johnson </h3>
+        </div>
+        <div class="col-3">
+          <i class="fa fa-quote-left"></i>
+          <p>"I love that I can find unique hardware items online that aren’t available in local shops. Plus, most platforms offer fast delivery and easy returns."</p>
+          <div class="rating"><i class="fa fa-star"></i><i class="fa fa-star"></i><i class="fa fa-star"></i><i class="fa fa-star"></i><i class="fa fa-star-half"></i></div>
+          <img src="images/people2.jpg" alt="Customer 2" />
+          <h3>James Brooks</h3>
+        </div>
+        <div class="col-3">
+          <i class="fa fa-quote-left"></i>
+          <p>"Online hardware stores help me restock tools and parts quickly. I get bulk discounts, and the reviews from other buyers help me make the right choice."</p>
+          <div class="rating"><i class="fa fa-star"></i><i class="fa fa-star"></i><i class="fa fa-star"></i><i class="fa fa-star"></i><i class="fa fa-star"></i></div>
+          <img src="images/people4.jpg" alt="Customer 3" />
+          <h3>Emily Carter </h3>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Brands -->
+  <!-- <div class="brands">
+    <div class="small-container">
+      <div class="row">
+        <div class="col-5"><img src="images/perforator.jpg" alt="Brand" /></div>
+        <div class="col-5"><img src="images/perforator.jpg" alt="Brand" /></div>
+        <div class="col-5"><img src="images/perforator.jpg" alt="Brand" /></div>
+        <div class="col-5"><img src="images/perforator.jpg" alt="Brand" /></div>
+        <div class="col-5"><img src="images/perforator.jpg" alt="Brand" /></div>
+      </div>
+    </div>
+  </div> -->
+  <!-- Footer -->
+  <div class="footer">
+    <div class="container">
+      <div class="row">
+        <div class="footer-col-1">
+          <h3>Download Our App</h3>
+          <p>Download App for Android and iOS</p>
+          <div class="app-logo">
+            <img src="images/appstore.png" alt="App Store" />
+            <img src="images/playstore.png" alt="Play Store" />
+          </div>
+        </div>
+        <div class="footer-col-2">
+          <img src="images/logo4.png" alt="Logo" />
+          <p>Empowering your tool shopping experience.</p>
+        </div>
+        <div class="footer-col-3">
+          <h3>Useful Links</h3>
+          <ul>
+            <li>Coupons</li>
+            <li>Blog Post</li>
+            <li>Return Policy</li>
+            <li>Join Affiliate</li>
+          </ul>
+        </div>
+        <div class="footer-col-4">
+          <h3>Follow Us</h3>
+          <ul>
+            <li>Facebook</li>
+            <li>Twitter</li>
+            <li>Instagram</li>
+            <li>YouTube</li>
+          </ul>
+        </div>
+      </div>
+      <hr />
+      <p class="copyright">Copyright 2025 - Assignment APP</p>
+    </div>
+  </div>
+  <style>
+    
+  </style>
+  <!-- Script -->
+  <script>
+    var MenuItems = document.getElementById("MenuItems");
+    MenuItems.style.maxHeight = "0px";
+    function menutoggle() {
+      MenuItems.style.maxHeight = MenuItems.style.maxHeight === "0px" ? "200px" : "0px";
+    }
+    // Show/hide logout button based on login status
+    function isLoggedIn() {
+      return localStorage.getItem('isLoggedIn') === 'true';
+    }
+    function setLoggedOut() {
+      localStorage.removeItem('isLoggedIn');
+      localStorage.removeItem('userId');
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+      var logoutBtn = document.getElementById('logoutNavBtn');
+      if (logoutBtn) {
+        if (isLoggedIn()) {
+          logoutBtn.style.display = 'inline-block';
+        } else {
+          logoutBtn.style.display = 'none';
+        }
+        logoutBtn.onclick = function(e) {
+          e.preventDefault();
+          setLoggedOut();
+          window.location.href = 'login.html';
+        };
+      }
+    });
+  </script>
+</body>
+</html>

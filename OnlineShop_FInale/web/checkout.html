@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopee Checkout</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    <link href="orderstyle.css" rel="stylesheet">
+</head>
+<body>
+    <div class="top-bar">
+        <div class="top-bar-content">
+            <a href="#"><i class="fas fa-store"></i> Seller Centre</a>
+            <a href="#"><i class="fas fa-download"></i> Download</a>
+            <a href="#"><i class="fab fa-facebook-square"></i> Follow us on</a>
+            <a href="#"><i class="far fa-bell"></i> Notifications</a>
+            <a href="#"><i class="far fa-question-circle"></i> Help</a>
+            <a href="#"><i class="fas fa-globe"></i> English <i class="fas fa-angle-down"></i></a>
+            <!-- <a href="#"><i class="fas fa-user-circle"></i> login</a> -->
+        </div>
+    </div>
+    <div class="container">
+        <form>
+        <div class="header">
+            <div class="logo">
+                <i class="fas fa-shopping-bag"></i> Hardware Online shop
+            </div>
+            <div class="checkout-text">Checkout</div>
+        </div>
+        <div class="content-section">
+            <h2><i class="fas fa-map-marker-alt"></i> Delivery Address</h2>
+            <div class="card delivery-address">
+                <div class="delivery-address-header">
+                    <h3>
+                        <input type="text" placeholder="Full Name (required)" class="address-input" name="fullName" required style="margin-bottom:8px;display:block;">
+                        <input type="text" placeholder="Phone Number (required)" class="address-input" name="phoneNumber" required style="margin-bottom:8px;display:block;">
+                        <input type="text" placeholder="Please put your address..." class="address-input" name="deliveryAddress" required style="display:block;">
+                    </h3>
+                </div>
+                <p id="phoneNumber"></p>
+                <p id="fullAddress"></p>
+            </div>
+        </div>
+        <div class="content-section">
+            <h2><i class="fas fa-clipboard-list"></i> Products Ordered</h2>
+            <div class="card product-list-card">
+                <div class="product-item-header">
+                    <h3></h3>
+                </div>
+                <div id="product-list">
+                    <!-- Products will be dynamically inserted here -->
+                </div>
+
+                <div class="action-row">
+                </div>
+
+                <div class="action-row message-row">
+                    <label class="message-label">Message for Sellers:</label>
+                    <input type="text" placeholder="Please leave a message..." class="message-input" name="sellerMessage">
+                </div>
+            </div>
+
+            <div class="shipping-option">
+                <span>Shipping Option: 
+                    <strong>
+                        <input type="radio" id="door" name="shipping" value="door" class="hidden-radio">
+                        <label for="door" class="btn shipping-btn">Door Step Delivery</label>
+                        <input type="radio" id="sea" name="shipping" value="sea" class="hidden-radio">
+                        <label for="sea" class="btn shipping-btn">Self Collection Point</label>
+                    </strong>
+                </span>
+            </div>
+            <p class="shipping-guarantee" id="shippingGuaranteeDate">
+                Guaranteed to get by <span id="guaranteeDate"></span>.
+            </p>
+
+            <div class="order-total-summary-products">
+                <span>Order Total:</span>
+                <span id="totalPayment">RM0.00</span>
+            </div>
+        </div>
+
+        <div class="content-section">
+            <h2><i class="fas fa-credit-card"></i> Payment Method</h2>
+    
+            <div class="payment-method-options">
+                <input type="radio" id="onlineBanking" name="paymentMethod" value="onlineBanking" class="hidden-radio">
+                <label for="onlineBanking" class="btn payment-btn">Online Banking</label>
+        
+                <input type="radio" id="cashDelivery" name="paymentMethod" value="cashDelivery" class="hidden-radio">
+                <label for="cashDelivery" class="btn payment-btn">Cash on Delivery</label>
+            </div>
+
+            <div id="bank-option" style="display:none;">
+                <h3>Select Bank</h3>
+                <input type="radio" id="maybank2u" name="bank" value="maybank2u" class="hidden-radio">
+                <label for="maybank2u" class="btn bank-btn">Maybank2U</label>
+                <input type="radio" id="cimb" name="bank" value="cimb" class="hidden-radio">
+                <label for="cimb" class="btn bank-btn">CIMB</label>
+                <input type="radio" id="publicBank" name="bank" value="publicBank" class="hidden-radio">
+                <label for="publicBank" class="btn bank-btn">Public Bank</label>
+            </div>
+        </div>
+        <div class="final-order-summary">
+            <div class="final-summary-row total-payment"><span>Total Payment:</span><span id="finalTotalPayment">RM0.00</span></div>
+        </div>
+        <div class="place-order-button-container">
+            <button type="submit" class="place-order-button">Place Order</button>
+        </div>
+        </form>
+    </div>
+
+    <script src="https://js.stripe.com/v3/"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async function() {
+            // Autofill user details if logged in
+            const userId = localStorage.getItem('userId');
+            // if (!userId) {
+            //     window.location.href = 'login.html';
+            //     return;
+            // }
+            try {
+                const res = await fetch(`/api/user/${userId}`);
+                const userData = await res.json();
+                if (userData.success && userData.user) {
+                    document.querySelector('input[name="fullName"]').value = userData.user.fullName || '';
+                    document.querySelector('input[name="phoneNumber"]').value = userData.user.phoneNumber || '';
+                    document.querySelector('input[name="deliveryAddress"]').value = userData.user.homeAddress || '';
+                }
+            } catch (e) {}
+            // Get products from localStorage (set by cart.html)
+            let products = [];
+            try {
+                products = JSON.parse(localStorage.getItem('checkoutItems') || '[]');
+            } catch (e) { products = []; }
+            // if (!products || products.length === 0) {
+            //     document.querySelector('.container').innerHTML = '<h2 style="text-align:center;color:#d32f2f;">No products selected for checkout.<br><a href="cart.html">Return to Cart</a></h2>';
+            //     return;
+            // }
+            // Example user and address (replace with real user data if available)
+            const orderData = {
+                userID: "12345",
+                products: products.map(p => ({
+                    productID: p.id,
+                    productName: p.name,
+                    unitPrice: parseFloat(p.price || p.cost || 0),
+                    quantity: parseInt(p.quantity),
+                    itemSubtotal: parseFloat(p.price || p.cost || 0) * parseInt(p.quantity),
+                    image: p.image || ''
+                })),
+                deliveryAddress: {
+                    phoneNumber: "",
+                    fullAddress: ""
+                },
+                shippingGuaranteeDate: new Date(Date.now() + 5*24*60*60*1000).toLocaleDateString(),
+                totalPayment: products.reduce((sum, p) => sum + ((parseFloat(p.price || p.cost || 0)) * parseInt(p.quantity)), 0)
+            };
+            // Populate the form with data
+            document.getElementById('guaranteeDate').textContent = orderData.shippingGuaranteeDate;
+            document.getElementById('totalPayment').textContent = `RM${orderData.totalPayment.toFixed(2)}`;
+            document.getElementById('finalTotalPayment').textContent = `RM${orderData.totalPayment.toFixed(2)}`;
+            // Add products to the list
+            const productList = document.getElementById('product-list');
+            orderData.products.forEach((product, index) => {
+                const productDiv = document.createElement('div');
+                productDiv.className = 'product-details';
+                productDiv.innerHTML = `
+                    <img src="${product.image ? '/uploads/' + product.image : 'https://placehold.co/60x60/3b3b3b/eee?text=Product'}" alt="Product Image">
+                    <div class="product-info">
+                        <p>${product.productName}</p>
+                    </div>
+                    <div class="product-price-qty">
+                        <span>RM${product.unitPrice.toFixed(2)}</span>
+                        <span>x ${product.quantity}</span>
+                        <span>RM${product.itemSubtotal.toFixed(2)}</span>
+                    </div>
+                    <input type="hidden" name="products[${index}][productID]" value="${product.productID}">
+                    <input type="hidden" name="products[${index}][productName]" value="${product.productName}">
+                    <input type="hidden" name="products[${index}][unitPrice]" value="${product.unitPrice}">
+                    <input type="hidden" name="products[${index}][quantity]" value="${product.quantity}">
+                    <input type="hidden" name="products[${index}][itemSubtotal]" value="${product.itemSubtotal}">
+                `;
+                productList.appendChild(productDiv);
+            });
+            // Add hidden input for userID and totalAmount
+            const form = document.querySelector('form');
+            const userIDInput = document.createElement('input');
+            userIDInput.type = 'hidden';
+            userIDInput.name = 'userID';
+            userIDInput.value = orderData.userID;
+            form.appendChild(userIDInput);
+            const totalAmountInput = document.createElement('input');
+            totalAmountInput.type = 'hidden';
+            totalAmountInput.name = 'totalAmount';
+            totalAmountInput.value = orderData.totalPayment;
+            form.appendChild(totalAmountInput);
+
+            // Payment method selection logic
+            const paymentMethods = document.querySelectorAll('input[name="paymentMethod"]');
+            const allPaymentDetails = document.querySelectorAll('.payment-details');
+
+            function showRelevantOptions(selectedValue) {
+                allPaymentDetails.forEach(section => {
+                    section.style.display = 'none';
+                });
+
+                switch(selectedValue) {
+                    case 'onlineBanking':
+                        document.getElementById('bank-option').style.display = 'block';
+                        break;
+                    default:
+                        document.getElementById('bank-option').style.display = 'none';
+                }
+            }
+
+            paymentMethods.forEach(method => {
+                method.addEventListener('change', function() {
+                    showRelevantOptions(this.value);
+                });
+            });
+
+            // Initialize with first payment method selected
+            paymentMethods[0].checked = true;
+            showRelevantOptions(paymentMethods[0].value);
+
+            // Add Stripe Checkout button
+            const placeOrderBtn = document.querySelector('.place-order-button');
+            placeOrderBtn.type = 'button'; // Prevent default submit
+            placeOrderBtn.textContent = 'Proceed with Payment';
+            placeOrderBtn.addEventListener('click', async function(e) {
+                e.preventDefault();
+                // Gather order data
+                const form = document.querySelector('form');
+                const formData = new FormData(form);
+                const data = {};
+                // Gather products as array
+                const products = [];
+                let productIndex = 0;
+                while (form.querySelector(`[name="products[${productIndex}][productID]"]`)) {
+                    products.push({
+                        productID: form.querySelector(`[name="products[${productIndex}][productID]"]`).value,
+                        productName: form.querySelector(`[name="products[${productIndex}][productName]"]`).value,
+                        unitPrice: form.querySelector(`[name="products[${productIndex}][unitPrice]"]`).value,
+                        quantity: form.querySelector(`[name="products[${productIndex}][quantity]"]`).value,
+                        itemSubtotal: form.querySelector(`[name="products[${productIndex}][itemSubtotal]"]`).value
+                    });
+                    productIndex++;
+                }
+                formData.forEach((value, key) => {
+                    if (!key.startsWith('products[')) {
+                        data[key] = value;
+                    }
+                });
+                data.products = products;
+                // Check payment method
+                const paymentMethod = form.querySelector('input[name="paymentMethod"]:checked').value;
+                if (paymentMethod === 'cashDelivery') {
+                    // Cash on Delivery: Print receipt
+                    const fullName = form.querySelector('input[name="fullName"]').value.trim();
+                    const phoneNumber = form.querySelector('input[name="phoneNumber"]').value.trim();
+                    const deliveryAddress = form.querySelector('input[name="deliveryAddress"]').value.trim();
+                    if (!fullName) {
+                        alert('Full name is required!');
+                        return;
+                    }
+                    if (!phoneNumber) {
+                        alert('Phone number is required!');
+                        return;
+                    }
+                    if (!deliveryAddress) {
+                        alert('Delivery address is required!');
+                        return;
+                    }
+                    const message = form.querySelector('input[name="sellerMessage"]').value.trim();
+                    const shippingOption = form.querySelector('input[name="shipping"]:checked');
+                    const shippingText = shippingOption ? (shippingOption.value === 'door' ? 'Door Step Delivery' : 'Self Collection Point') : 'Not selected';
+                    let totalQty = 0;
+                    let totalCost = 0;
+                    products.forEach(p => {
+                        totalQty += parseInt(p.quantity);
+                        totalCost += parseFloat(p.itemSubtotal);
+                    });
+                    // Generate unique order id (timestamp + random)
+                    const orderId = 'ORD' + Date.now() + Math.floor(Math.random()*1000);
+                    // Save to backend for history
+                    saveOrderHistory({
+                      id: orderId,
+                      fullName,
+                      phoneNumber,
+                      deliveryAddress,
+                      message,
+                      shippingOption: shippingText,
+                      products,
+                      totalQty,
+                      totalCost
+                    });
+                    // Clear cart after order (remove cartItems and checkoutItems from localStorage)
+                    localStorage.removeItem('cartItems');
+                    localStorage.removeItem('checkoutItems');
+                    // Build receipt HTML
+                    let receipt = `<div style='max-width:500px;margin:40px auto;padding:32px 24px;background:#fff;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,0.08);font-family:sans-serif;'>`;
+                    receipt += `<h2 style='text-align:center;color:#0a1831;'>Order Receipt</h2>`;
+                    receipt += `<hr style='margin:16px 0;'>`;
+                    receipt += `<div><strong>Order ID:</strong> ${orderId}</div>`;
+                    receipt += `<div><strong>Full Name:</strong> ${fullName}</div>`;
+                    receipt += `<div style='margin-top:6px;'><strong>Phone Number:</strong> ${phoneNumber}</div>`;
+                    receipt += `<div style='margin-top:10px;'><strong>Delivery Address:</strong><br>${deliveryAddress}</div>`;
+                    if (message) receipt += `<div style='margin-top:10px;'><strong>Message for Delivery:</strong><br>${message}</div>`;
+                    receipt += `<div style='margin-top:10px;'><strong>Shipping Option:</strong> ${shippingText}</div>`;
+                    receipt += `<div style='margin-top:10px;'><strong>Products:</strong><ul style='padding-left:18px;'>`;
+                    products.forEach(p => {
+                        receipt += `<li>${p.productName} x ${p.quantity} (RM${parseFloat(p.unitPrice).toFixed(2)} each, Subtotal: RM${parseFloat(p.itemSubtotal).toFixed(2)})</li>`;
+                    });
+                    receipt += `</ul></div>`;
+                    receipt += `<div style='margin-top:10px;'><strong>Total Quantity:</strong> ${totalQty}</div>`;
+                    receipt += `<div style='margin-top:10px;'><strong>Total Cost:</strong> RM${totalCost.toFixed(2)}</div>`;
+                    receipt += `<hr style='margin:16px 0;'><div style='text-align:center;color:#0a1831;'>Thank you for your order!</div>`;
+                    receipt += `<a href='homepage.html' style='display:inline-block;margin-top:24px;padding:12px 32px;;color:#555;border-radius:10px;text-decoration:none;font-size:0.9rem;font-weight:500;box-shadow:0 2px 8px rgba(0,0,0,0.07);transition:background 0.3s,transform 0.2s;'>Go to Home</a>`;
+                    receipt += `</div>`;
+                    document.querySelector('.container').innerHTML = receipt;
+                    return;
+                }
+                // Card payment (Stripe)
+                try {
+                    const response = await fetch('/create-checkout-session', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                    const session = await response.json();
+                    const stripe = Stripe('pk_test_51Rc9HMHBXBu7SDDOhOCIyu854kIuHWvlwDlFF56nkHxq5GXUlEQxRFqrFGJvrtZT6lPAL9A7BO0PJGiTSPBDaeyD00PRizcyJZ'); // Replace with your Stripe publishable key
+                    await stripe.redirectToCheckout({ sessionId: session.id });
+                } catch (err) {
+                    alert('Payment initialization failed. Please try again.');
+                }
+            });
+        });
+        // Save order history (Cash on Delivery)
+        function saveOrderHistory(order) {
+          fetch('/api/history', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(order)
+          });
+        }
+    </script>
+</body>
+</html>

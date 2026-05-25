@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Purchase Products</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; }
+    .container { max-width: 1100px; margin: 40px auto; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); padding: 32px; }
+    h2 { text-align: center; margin-bottom: 32px; color: #333; }
+    .products-grid { display: flex; flex-wrap: wrap; gap: 32px; justify-content: center; }
+    .product-card { background: #fafafa; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,0.07); width: 260px; padding: 18px 18px 24px 18px; display: flex; flex-direction: column; align-items: center; position: relative; }
+    .product-card img { max-width: 120px; max-height: 120px; border-radius: 8px; margin-bottom: 12px; }
+    .product-card h3 { margin: 0 0 8px 0; font-size: 1.2em; color: #222; }
+    .product-card p { margin: 0 0 10px 0; color: #555; font-size: 0.98em; }
+    .product-card .price { font-weight: bold; color: #388e3c; margin-bottom: 10px; }
+    .product-card .select-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+    .product-card input[type='number'] { width: 60px; padding: 4px; border-radius: 5px; border: 1px solid #ccc; }
+    .product-card input[type='checkbox'] { transform: scale(1.2); }
+    .summary { margin: 32px auto 0 auto; max-width: 500px; background: #e8f5e9; border-radius: 8px; padding: 18px 24px; font-size: 1.1em; color: #222; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
+    .summary strong { color: #1976d2; }
+    button { display: block; margin: 32px auto 0 auto; padding: 12px 32px; border-radius: 6px; border: none; background: #388e3c; color: #fff; font-size: 1.1em; cursor: pointer; transition: background 0.2s; }
+    button:disabled { background: #aaa; }
+    #message { text-align: center; margin-top: 18px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Shop Products</h2>
+    <form id="purchaseForm">
+      <div class="products-grid" id="productsGrid"></div>
+      <div class="summary" id="summary">Total: <strong>RM 0.00</strong></div>
+      <button type="submit">Purchase Selected</button>
+      <div id="message"></div>
+    </form>
+  </div>
+  <script>
+    let productsData = [];
+    let selectedProducts = {};
+
+    async function fetchProducts() {
+      const res = await fetch('/api/products');
+      const data = await res.json();
+      const grid = document.getElementById('productsGrid');
+      grid.innerHTML = '';
+      productsData = data.success ? data.products : [];
+      if (productsData.length > 0) {
+        productsData.forEach(p => {
+          const card = document.createElement('div');
+          card.className = 'product-card';
+          card.innerHTML = `
+            <img src="/uploads/${p.image}" alt="Product Image">
+            <h3>${p.name}</h3>
+            <p>${p.description || ''}</p>
+            <div class="price">RM ${parseFloat(p.cost).toFixed(2)}</div>
+            <div class="select-row">
+              <input type="checkbox" id="cb_${p.id}" data-id="${p.id}">
+              <label for="cb_${p.id}">Select</label>
+              <input type="number" id="qty_${p.id}" min="1" value="1" disabled>
+              <button type="button" class="add-to-cart-btn" id="addCart_${p.id}" disabled>Add to Cart</button>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+        // Add event listeners
+        productsData.forEach(p => {
+          const cb = document.getElementById(`cb_${p.id}`);
+          const qty = document.getElementById(`qty_${p.id}`);
+          const addBtn = document.getElementById(`addCart_${p.id}`);
+          cb.addEventListener('change', function() {
+            qty.disabled = !cb.checked;
+            addBtn.disabled = !cb.checked;
+            if (!cb.checked) {
+              delete selectedProducts[p.id];
+              qty.value = 1;
+            } else {
+              selectedProducts[p.id] = 1;
+            }
+            updateSummary();
+          });
+          qty.addEventListener('input', function() {
+            if (cb.checked) {
+              selectedProducts[p.id] = parseInt(qty.value) || 1;
+              updateSummary();
+            }
+          });
+          addBtn.addEventListener('click', function() {
+            addToCart(p.id, parseInt(qty.value) || 1);
+            cb.checked = false;
+            cb.dispatchEvent(new Event('change'));
+          });
+        });
+      } else {
+        grid.innerHTML = '<div>No products found.</div>';
+      }
+      updateSummary();
+    }
+
+    function addToCart(id, quantity) {
+      let cart = JSON.parse(localStorage.getItem('cartItems') || '[]');
+      const idx = cart.findIndex(item => item.id == id);
+      if (idx > -1) {
+        cart[idx].quantity += quantity;
+      } else {
+        cart.push({ id, quantity });
+      }
+      localStorage.setItem('cartItems', JSON.stringify(cart));
+      alert('Added to cart!');
+    }
+
+    function updateSummary() {
+      let total = 0;
+      Object.keys(selectedProducts).forEach(id => {
+        const product = productsData.find(p => p.id == id);
+        if (product) {
+          total += parseFloat(product.cost) * selectedProducts[id];
+        }
+      });
+      document.getElementById('summary').innerHTML = `Total: <strong>RM ${total.toFixed(2)}</strong>`;
+    }
+
+    document.getElementById('purchaseForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const selected = Object.keys(selectedProducts).map(id => ({
+        id,
+        quantity: selectedProducts[id]
+      }));
+      if (selected.length === 0) {
+        document.getElementById('message').textContent = 'Please select at least one product.';
+        return;
+      }
+      const res = await fetch('/api/purchase', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ products: selected })
+      });
+      const data = await res.json();
+      const msg = document.getElementById('message');
+      if (data.success) {
+        msg.style.color = 'green';
+        msg.textContent = 'Purchase successful!';
+        this.reset();
+        selectedProducts = {};
+        fetchProducts();
+      } else {
+        msg.style.color = 'red';
+        msg.textContent = data.message;
+      }
+      updateSummary();
+    });
+
+    fetchProducts();
+  </script>
+</body>
+</html>
