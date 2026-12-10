@@ -224,7 +224,10 @@ export function clearCart() {
 export function cartSummary(delivery = "door") {
   const lines = getCart()
     .map((l) => ({ ...l, product: getProduct(l.id) }))
-    .filter((l) => l.product);
+    .filter((l) => l.product)
+    // Clamp to current stock: the admin view can lower stock after items were added.
+    .map((l) => ({ ...l, qty: Math.min(l.qty, l.product.stock) }))
+    .filter((l) => l.qty > 0);
   const subtotal = round(lines.reduce((s, l) => s + l.product.price * l.qty, 0));
   const deliveryFee =
     lines.length === 0 || delivery === "collect" || subtotal >= BUSINESS.freeDeliveryFrom ? 0 : BUSINESS.deliveryFee;

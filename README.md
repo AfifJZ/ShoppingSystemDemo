@@ -47,7 +47,7 @@ Then open http://localhost:5173/. Opening the HTML files directly from disk will
 
 ## Photos
 
-Product and banner photos are stock photographs collected from free stock libraries during the original coursework. None are AI generated. Source links were not recorded, so verify each licence before reusing them elsewhere. See `site/about.html#credits`.
+Product and banner photos are third-party photographs collected during the original coursework. None are AI generated. Sources and licences were not recorded, so verify each one before reusing it elsewhere. See `site/about.html#credits`.
 
 ## Original version
 

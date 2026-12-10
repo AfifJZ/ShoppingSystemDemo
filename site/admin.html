@@ -158,10 +158,10 @@
         const status = document.getElementById("editor-status");
         if (!validateForm(form)) return setStatus(status, "Check the highlighted fields.");
         const existing = form.pid.value ? getProduct(form.pid.value) : null;
-        let id = existing?.id ?? slugify(form.pname.value);
+        let id = existing?.id ?? (slugify(form.pname.value) || "product");
         if (!existing) {
           let n = 2;
-          const base = id || "product";
+          const base = id;
           while (getProduct(id)) id = `${base}-${n++}`;
         }
         saveProduct({
@@ -230,7 +230,7 @@
         t.addEventListener("keydown", (e) => {
           if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
             e.preventDefault();
-            select(tabs[(i + 1) % tabs.length]);
+            select(tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]);
           }
         });
       });

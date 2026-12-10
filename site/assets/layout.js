@@ -96,7 +96,7 @@ function renderFooter() {
       </div>
     </div>
     <div class="wrap footer-base">
-      <p>&copy; ${year} ${BUSINESS.name} demo. Product photos are stock images; see <a href="about.html#credits">credits</a>. <a href="${BUSINESS.sourceUrl}" rel="noopener">Source code</a></p>
+      <p>&copy; ${year} ${BUSINESS.name} demo. Product photos are third-party images; see <a href="about.html#credits">credits</a>. <a href="${BUSINESS.sourceUrl}" rel="noopener">Source code</a></p>
     </div>`;
 }
 
