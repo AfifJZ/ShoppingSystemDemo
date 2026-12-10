@@ -16,7 +16,7 @@
   <main id="main" class="wrap">
     <div id="product"><p class="empty">Loading product.</p></div>
     <section class="section" aria-labelledby="related-title" id="related-section" hidden>
-      <div class="section-head"><span class="num" aria-hidden="true">02</span><h2 id="related-title">More in this category</h2></div>
+      <div class="section-head"><h2 id="related-title">More in this category</h2></div>
       <div class="ruler" aria-hidden="true"></div>
       <div class="grid" id="related"></div>
     </section>
@@ -26,7 +26,7 @@
 
   <script type="module">
     import { api, CATEGORIES, formatPrice } from "./assets/api.js";
-    import { escapeHtml, productCard, toast, setStatus } from "./assets/layout.js";
+    import { escapeHtml, productCard, toast, setStatus, getSession, roleOf } from "./assets/layout.js";
 
     const id = new URLSearchParams(location.search).get("id");
     const root = document.getElementById("product");
@@ -36,6 +36,7 @@
       root.innerHTML = `<div class="section"><h1>Product not found</h1><p>It may have been removed from the catalogue. <a href="shop.html">Back to all products</a>.</p></div>`;
     }
 
+    const isStaff = roleOf(await getSession()) === "staff";
     let product = null;
     let loadError = null;
     try {
@@ -65,29 +66,31 @@
         <div class="product">
           <figure class="figure">
             <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.imageAlt)}" width="800" height="600">
-            <figcaption>Fig. 1 / ${escapeHtml(product.name)}</figcaption>
+            <figcaption>${escapeHtml(product.name)}</figcaption>
           </figure>
           <div>
-            <p class="sku">${escapeHtml(product.sku)}</p>
+            <p class="sku">SKU ${escapeHtml(product.sku)}</p>
             <h1>${escapeHtml(product.name)}</h1>
             <p class="price">${formatPrice(product.price)}</p>
             <p>${product.stock <= 5 ? `<span class="stock-low">${stockText}</span>` : `<span class="muted">${stockText}</span>`}</p>
             <p>${escapeHtml(product.description)}</p>
             ${specs ? `<table class="specs"><caption>Specification</caption><tbody>${specs}</tbody></table>` : ""}
-            <form class="buy-row" id="buy" novalidate>
+            ${isStaff
+              ? `<p><a class="btn btn-secondary" href="admin.html#edit=${encodeURIComponent(product.id)}">Edit product</a></p>`
+              : `<form class="buy-row" id="buy" novalidate>
               <div class="field">
                 <label for="qty">Quantity</label>
                 <input type="number" id="qty" name="qty" min="1" max="${Math.max(1, Math.min(99, product.stock))}" value="1" inputmode="numeric" ${product.stock === 0 ? "disabled" : ""}>
               </div>
               <button class="btn" type="submit" ${product.stock === 0 ? "disabled" : ""}>Add to cart</button>
             </form>
-            <p class="status" id="buy-status" role="status"></p>
+            <p class="status" id="buy-status" role="status"></p>`}
             <p class="small muted">Delivery RM8, free from RM150. Self collection is free. See <a href="refunds.html">returns and refunds</a>.</p>
           </div>
         </div>`;
 
       const form = document.getElementById("buy");
-      form.addEventListener("submit", async (e) => {
+      form?.addEventListener("submit", async (e) => {
         e.preventDefault();
         const status = document.getElementById("buy-status");
         const qty = Number.parseInt(form.qty.value, 10);

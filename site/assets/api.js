@@ -70,7 +70,8 @@ export const api = {
 
   register: (data) => request("POST", "/api/auth/register", data),
   login: (email, password) => request("POST", "/api/auth/login", { email, password }),
-  quickSignIn: (role) => request("POST", "/api/auth/quick", { role }),
+  staffLogin: (email, password) => request("POST", "/api/auth/staff", { email, password }),
+  sampleCustomer: () => request("POST", "/api/auth/sample-customer", {}),
   logout: () => request("POST", "/api/auth/logout", {}),
   deleteAllData: () => request("DELETE", "/api/me"),
 };

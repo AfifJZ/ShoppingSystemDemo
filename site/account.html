@@ -20,7 +20,6 @@
   <footer data-site-footer></footer>
 
   <template id="signed-out">
-    <p class="eyebrow">Account</p>
     <h1>Sign in</h1>
     <p class="muted">You can check out without an account. An account keeps your orders together. Account data is deleted 24 hours after your last visit.</p>
 
@@ -68,11 +67,9 @@
       </div>
 
       <aside class="panel">
-        <h2>Quick access</h2>
-        <p class="small">Skip the forms and look around with a ready-made account.</p>
+        <h2>Just browsing?</h2>
+        <p class="small">Skip the forms and use a ready-made customer account.</p>
         <p><button type="button" class="btn btn-secondary" data-quick="customer" style="width:100%">Continue as sample customer</button></p>
-        <p><button type="button" class="btn btn-secondary" data-quick="admin" style="width:100%">Open the staff view</button></p>
-        <p class="small muted">The staff view adds, edits and removes products and updates order status. Changes only apply to your own session.</p>
         <p class="status" role="alert" id="quick-status"></p>
       </aside>
     </div>
@@ -83,15 +80,13 @@
   </template>
 
   <template id="signed-in">
-    <p class="eyebrow">Account</p>
     <h1>Hello, <span data-name></span></h1>
     <p class="muted" data-role></p>
     <p class="row-actions">
-      <a class="btn btn-secondary" href="admin.html" data-admin-link hidden>Go to staff view</a>
       <button type="button" class="btn btn-secondary" data-signout>Sign out</button>
     </p>
     <section class="section" aria-labelledby="orders-title">
-      <div class="section-head"><span class="num" aria-hidden="true">01</span><h2 id="orders-title">Your orders</h2></div>
+      <div class="section-head"><h2 id="orders-title">Your orders</h2></div>
       <div class="ruler" aria-hidden="true"></div>
       <div class="orders"></div>
     </section>
@@ -99,10 +94,10 @@
 
   <template id="privacy-tools">
     <section class="section" aria-labelledby="data-title">
-      <div class="section-head"><span class="num" aria-hidden="true">02</span><h2 id="data-title">Your data</h2></div>
+      <div class="section-head"><h2 id="data-title">Your data</h2></div>
       <div class="ruler" aria-hidden="true"></div>
       <div class="panel">
-        <p>Your cart, accounts, orders and catalogue edits from this browser are stored on our server and deleted automatically 24 hours after your last visit. You can delete them now. This cannot be undone.</p>
+        <p>Your cart, account and orders from this browser are stored on our server and deleted automatically 24 hours after your last visit. You can delete them now. This cannot be undone.</p>
         <button type="button" class="btn btn-danger" data-delete-all>Delete my data now</button>
         <p class="status" role="status" data-delete-status></p>
       </div>
@@ -111,7 +106,10 @@
 
   <script type="module">
     import { api, formatPrice, formatDate } from "./assets/api.js";
-    import { escapeHtml, validateForm, setStatus, showServerError, refreshSession, getSession } from "./assets/layout.js";
+    import { escapeHtml, validateForm, setStatus, showServerError, refreshSession, getSession, roleOf } from "./assets/layout.js";
+
+    // Staff have no customer account; their area is the catalogue and orders.
+    if (roleOf(await getSession()) === "staff") location.replace("admin.html");
 
     const root = document.getElementById("account");
     const next = new URLSearchParams(location.search).get("next");
@@ -140,13 +138,6 @@
         root.querySelector("[data-name]").textContent = session.name;
         root.querySelector("[data-role]").textContent =
           session.role === "admin" ? "Signed in to the staff view." : session.email ? `Signed in as ${session.email}.` : "Signed in as the sample customer.";
-        root.querySelector("[data-admin-link]").hidden = session.role !== "admin";
-        if (safeNext === "admin.html" && session.role !== "admin") {
-          const note = document.createElement("p");
-          note.className = "notice";
-          note.textContent = 'The staff view needs the staff role. Sign out, then choose "Open the staff view".';
-          root.querySelector("[data-role]").after(note);
-        }
         root.querySelector("[data-signout]").addEventListener("click", async () => {
           await api.logout();
           render(await refreshSession());
@@ -164,7 +155,7 @@
       }
       root.append(document.getElementById("privacy-tools").content.cloneNode(true));
       root.querySelector("[data-delete-all]").addEventListener("click", async () => {
-        if (!confirm("Delete your data now? Your cart, accounts, orders and catalogue edits will be removed. This cannot be undone.")) return;
+        if (!confirm("Delete your data now? Your cart, account and orders will be removed. This cannot be undone.")) return;
         try {
           await api.deleteAllData();
           const s = await refreshSession();
@@ -219,9 +210,8 @@
       root.querySelectorAll("[data-quick]").forEach((b) =>
         b.addEventListener("click", async () => {
           try {
-            await api.quickSignIn(b.dataset.quick);
-            if (b.dataset.quick === "admin") location.href = "admin.html";
-            else await afterSignIn();
+            await api.sampleCustomer();
+            await afterSignIn();
           } catch (err) {
             setStatus(root.querySelector("#quick-status"), err.message);
           }

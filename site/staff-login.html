@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en-MY">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Staff sign-in | Tukang Hardware</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/site.css">
+  <script type="module" src="assets/layout.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header data-site-header></header>
+
+  <main id="main" class="wrap section">
+    <div class="narrow">
+      <h1>Staff sign-in</h1>
+      <p class="muted">For managing products and orders. Shopping? <a href="account.html">Sign in to your customer account</a> instead.</p>
+      <form class="panel" id="staff-form" novalidate>
+        <div class="field">
+          <label for="s-email">Staff email</label>
+          <input type="email" id="s-email" name="email" autocomplete="username" required data-error="Enter your staff email.">
+        </div>
+        <div class="field">
+          <label for="s-password">Password</label>
+          <input type="password" id="s-password" name="password" autocomplete="current-password" required data-error="Enter your password.">
+        </div>
+        <button class="btn" type="submit">Sign in</button>
+        <p class="status" role="alert"></p>
+      </form>
+    </div>
+  </main>
+
+  <footer data-site-footer></footer>
+
+  <script type="module">
+    import { api } from "./assets/api.js";
+    import { getSession, validateForm, setStatus, showServerError } from "./assets/layout.js";
+
+    if ((await getSession()).role === "admin") location.replace("admin.html");
+
+    const form = document.getElementById("staff-form");
+    const status = form.querySelector(".status");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!validateForm(form)) return setStatus(status, "Check the highlighted fields.");
+      const button = form.querySelector("button");
+      button.disabled = true;
+      try {
+        await api.staffLogin(form.email.value, form.password.value);
+        location.href = "admin.html";
+      } catch (err) {
+        button.disabled = false;
+        form.password.value = "";
+        showServerError(form, status, err);
+      }
+    });
+  </script>
+</body>
+</html>

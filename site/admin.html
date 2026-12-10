@@ -15,7 +15,6 @@
   <header data-site-header></header>
 
   <main id="main" class="wrap section">
-    <p class="eyebrow">Staff</p>
     <h1>Catalogue and orders</h1>
     <p class="muted" style="display:flex;flex-wrap:wrap;gap:.75rem;align-items:center">Changes apply to your own session only. <button type="button" class="btn btn-secondary btn-small" id="reset">Restore the original catalogue</button></p>
 
@@ -260,7 +259,10 @@
         });
       });
 
-      loadProducts();
+      await loadProducts();
+      const editMatch = location.hash.match(/^#edit=([\w-]+)$/);
+      if (editMatch) document.querySelector(`[data-edit="${CSS.escape(editMatch[1])}"]`)?.click();
+      if (location.hash === "#orders") select(document.getElementById("tab-orders"));
     }
   </script>
 </body>

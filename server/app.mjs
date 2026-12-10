@@ -117,7 +117,16 @@ function productJson(r) {
 
 // ---------- app ----------
 
-export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = false, secureCookies = "auto" }) {
+export function createApp({
+  db,
+  staticDir,
+  now = () => Date.now(),
+  trustProxy = false,
+  secureCookies = "auto",
+  staffEmail = "staff@tukang.test",
+  staffPassword = "workshop-2026",
+}) {
+  staffEmail = staffEmail.trim().toLowerCase();
   const loginLimiter = rateLimiter(10, 10 * 60 * 1000, now);
   const workspaceLimiter = rateLimiter(60, HOUR, now);
   const writeLimiter = rateLimiter(300, 60 * 1000, now);
@@ -219,6 +228,11 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
     if (ctx.role !== "admin") throw new HttpError(403, "This needs the staff role.");
   }
 
+  /** Cart and checkout are for shoppers only; staff manage the shop instead. */
+  function requireShopper(ctx) {
+    if (ctx.role === "admin") throw new HttpError(403, "Staff accounts cannot shop. Sign out to shop as a customer.");
+  }
+
   function cartSummary(ws, delivery = "door") {
     const lines = q.cart
       .all(ws)
@@ -270,6 +284,10 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
   async function hashPassword(password, salt) {
     return (await scrypt(password, salt, 32)).toString("hex");
   }
+
+  // The staff password is only ever held as a salted scrypt hash.
+  const staffSalt = randomBytes(16).toString("hex");
+  const staffCredential = hashPassword(staffPassword, staffSalt).then((hash) => ({ salt: staffSalt, hash }));
 
   // ---------- routes ----------
 
@@ -347,6 +365,7 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
     ["GET", /^\/api\/cart$/, (ctx, req, url) => cartSummary(ctx.ws, url.searchParams.get("delivery") === "collect" ? "collect" : "door")],
 
     ["POST", /^\/api\/cart\/items$/, (ctx, req, url, params, body) => {
+      requireShopper(ctx);
       const id = text(body.productId, "productId", "Product", { max: 80 });
       const qty = int(body.qty, "qty", "Quantity", 1, LIMITS.maxQtyPerLine);
       const product = q.product.get(ctx.ws, id);
@@ -361,6 +380,7 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
     }],
 
     ["PUT", /^\/api\/cart\/items\/([\w-]+)$/, (ctx, req, url, [id], body) => {
+      requireShopper(ctx);
       const qty = int(body.qty, "qty", "Quantity", 0, LIMITS.maxQtyPerLine);
       const product = q.product.get(ctx.ws, id);
       if (!product || qty === 0) q.deleteCartLine.run(ctx.ws, id);
@@ -369,11 +389,13 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
     }],
 
     ["DELETE", /^\/api\/cart\/items\/([\w-]+)$/, (ctx, req, url, [id]) => {
+      requireShopper(ctx);
       q.deleteCartLine.run(ctx.ws, id);
       return { cart: cartSummary(ctx.ws) };
     }],
 
     ["POST", /^\/api\/orders$/, (ctx, req, url, params, body) => {
+      requireShopper(ctx);
       const delivery = body.delivery === "collect" ? "collect" : body.delivery === "door" ? "door" : null;
       if (!delivery) throw new HttpError(400, "Choose a delivery method.", "delivery");
       if (body.payment !== "cod") throw new HttpError(400, "Only cash on delivery is available.", "payment");
@@ -408,9 +430,9 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
       return [201, { order: orderJson(q.order.get(ctx.ws, id)) }];
     }],
 
-    ["GET", /^\/api\/orders$/, (ctx, req, url) => {
-      const all = ctx.role === "admin" && url.searchParams.get("scope") === "all";
-      const rows = all ? q.ordersAll.all(ctx.ws) : q.ordersFor.all(ctx.ws, ctx.userId);
+    // Staff see every order in the workspace; customers and guests only their own.
+    ["GET", /^\/api\/orders$/, (ctx) => {
+      const rows = ctx.role === "admin" ? q.ordersAll.all(ctx.ws) : q.ordersFor.all(ctx.ws, ctx.userId);
       return { orders: rows.map(orderJson) };
     }],
 
@@ -456,11 +478,24 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
       return { name: user.name, email: user.email, role: "customer" };
     }],
 
-    ["POST", /^\/api\/auth\/quick$/, (ctx, req, url, params, body) => {
-      if (body.role === "admin") q.setIdentity.run("staff", "admin", "Staff", null, ctx.sid);
-      else if (body.role === "customer") q.setIdentity.run("sample-customer", "customer", "Sample customer", null, ctx.sid);
-      else throw new HttpError(400, "Unknown role.");
-      return { role: body.role };
+    ["POST", /^\/api\/auth\/staff$/, async (ctx, req, url, params, body) => {
+      if (!loginLimiter.allow(clientIp(req))) throw new HttpError(429, "Too many sign-in attempts. Wait a few minutes and try again.");
+      const email = String(body.email ?? "").trim().toLowerCase();
+      const password = typeof body.password === "string" ? body.password : "";
+      const { salt, hash: expected } = await staffCredential;
+      const hash = Buffer.from(await hashPassword(password, salt), "hex");
+      const emailOk = email === staffEmail;
+      if (!timingSafeEqual(hash, Buffer.from(expected, "hex")) || !emailOk) {
+        throw new HttpError(401, "Staff email or password is incorrect.");
+      }
+      q.setIdentity.run("staff", "admin", "Staff", staffEmail, ctx.sid);
+      return { role: "admin" };
+    }],
+
+    // A ready-made customer for quick browsing. Never grants the staff role.
+    ["POST", /^\/api\/auth\/sample-customer$/, (ctx) => {
+      q.setIdentity.run("sample-customer", "customer", "Sample customer", null, ctx.sid);
+      return { role: "customer" };
     }],
 
     ["POST", /^\/api\/auth\/logout$/, (ctx) => {

@@ -1,6 +1,6 @@
-# Tukang Hardware (shopping system demo)
+# Tukang Hardware
 
-A small online hardware shop built as a student portfolio project. It is a working app with a real backend, but it is still a demo: nothing is for sale, nothing ships and no payment is taken.
+A small online hardware shop built as a student portfolio project. It is a working app with a real backend. Orders are recorded but not fulfilled, and no payment is taken.
 
 ## What it does
 
@@ -10,15 +10,15 @@ A small online hardware shop built as a student portfolio project. It is a worki
 - Checkout with validation on both sides, a terms checkbox and cash on delivery only (no card or bank details are ever asked for)
 - Prices, stock and totals are recomputed on the server inside one transaction, so a tampered request cannot change them
 - Optional accounts with scrypt-hashed passwords and HttpOnly session cookies
-- Admin view: add, edit and delete products, restore the catalogue, move orders through statuses
+- Staff view behind its own sign-in: add, edit and delete products, restore the catalogue, move orders through statuses. Customers and guests get 403 from every staff endpoint.
 - Terms, privacy, refunds and cookies pages, plus an about page with the business details a Malaysian online seller is expected to show
-- "Delete my demo workspace now" button on the account page
+- "Delete my data now" button on the account page
 
 ## How it works
 
 - `server.mjs` starts a Node.js HTTP server with no dependencies: `node:http`, `node:crypto` and the built-in `node:sqlite`.
 - `server/app.mjs` holds the JSON API and the static file server. `server/db.mjs` holds the schema. `server/seed.mjs` holds the starting catalogue.
-- Every browser gets its own **demo workspace**: a seeded copy of the catalogue plus its own cart, accounts and orders, linked by one HttpOnly, SameSite=Lax cookie. Visitors never see each other's data, and anyone can try the admin role without affecting anyone else.
+- Every browser gets its own **workspace**: a seeded copy of the catalogue plus its own cart, accounts and orders, linked by one HttpOnly, SameSite=Lax cookie. Visitors never see each other's data, so a reviewer signed in as staff only changes their own copy.
 - Workspaces are deleted 24 hours after their last visit.
 - Writes are protected against cross-site requests (Origin and Sec-Fetch-Site checks, JSON-only bodies) and rate limited per IP. Every page is served with a strict Content Security Policy.
 - `site/` is the front end: plain HTML, CSS and JavaScript modules. `site/assets/api.js` is the API client, `layout.js` the shared header, footer and form helpers, `site.css` the only stylesheet. `site/assets/config.js` is shared by browser and server.
@@ -39,8 +39,20 @@ Then open http://localhost:3000/. Settings:
 | `HOST` | `0.0.0.0` | Interface to bind |
 | `DB_PATH` | `data/tukang.db` | SQLite file; the folder is created if missing |
 | `TRUST_PROXY` | unset | Set to `1` behind a reverse proxy so client IPs and HTTPS are read from `X-Forwarded-*` headers |
+| `STAFF_EMAIL` | `staff@tukang.test` | Staff sign-in email |
+| `STAFF_PASSWORD` | `workshop-2026` | Staff sign-in password. Change it for any public deployment you do not want reviewers to use. |
 
 No secret keys are needed.
+
+## Roles
+
+| Role | How | Can do |
+| --- | --- | --- |
+| Guest | No sign-in | Browse, cart, checkout, see orders placed while signed out |
+| Customer | Create an account, or "Continue as sample customer" | The same, plus their own order history |
+| Staff | `staff-login.html` with the staff email and password | Manage products and stock, restore the catalogue, see all orders in the workspace and change their status |
+
+For portfolio reviewers, the default staff sign-in is `staff@tukang.test` / `workshop-2026`.
 
 ## Tests
 
@@ -56,7 +68,7 @@ Any host that runs a long-lived Node.js 22.13+ process with a writable disk work
 
 ## Design
 
-Workshop spec sheet: ink and paper colours, a blueprint grid behind the hero, tape-measure rulers between sections, monospace SKU and spec labels, orange for actions and safety yellow for highlights. Headings use Barlow Condensed (SIL Open Font License), served from `site/assets/fonts`. Icons come from Lucide (ISC licence). Nothing is loaded from third-party servers.
+Ink and paper colours, condensed uppercase headings, orange for actions, and tape-measure rulers as the one decorative detail. Headings use Barlow Condensed (SIL Open Font License), served from `site/assets/fonts`. Icons come from Lucide (ISC licence). Nothing is loaded from third-party servers.
 
 ## Accessibility
 

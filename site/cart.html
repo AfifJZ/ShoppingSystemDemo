@@ -23,7 +23,7 @@
 
   <script type="module">
     import { api, BUSINESS, formatPrice } from "./assets/api.js";
-    import { escapeHtml, steps } from "./assets/layout.js";
+    import { escapeHtml, steps, requireShopper } from "./assets/layout.js";
 
     document.getElementById("steps").innerHTML = steps("cart");
     const root = document.getElementById("cart");
@@ -92,7 +92,7 @@
       root.querySelector("input[data-id], .btn")?.focus();
     });
 
-    run(() => api.cart());
+    if (await requireShopper(root)) run(() => api.cart());
   </script>
 </body>
 </html>

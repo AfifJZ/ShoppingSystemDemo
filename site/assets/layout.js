@@ -5,12 +5,18 @@ import { icon } from "./icons.js";
 const LOGO = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="4" fill="#161512"/><path d="M8 9h16v4h-6v12h-4V13H8z" fill="#f3f0e8"/><rect x="18" y="20" width="6" height="5" fill="#b4410c"/></svg>`;
 const NOTICE_KEY = "th.storageNotice.v2";
 
-const NAV = [
-  ["index.html", "Home"],
-  ["shop.html", "Shop"],
-  ["about.html", "About"],
-  ["account.html", "Account"],
-];
+/** "staff", "customer" or "guest". Each role only gets the navigation it needs. */
+export function roleOf(session) {
+  if (session?.role === "admin") return "staff";
+  if (session?.role === "customer") return "customer";
+  return "guest";
+}
+
+const NAV = {
+  guest: [["index.html", "Home"], ["shop.html", "Shop"], ["about.html", "About"], ["account.html", "Sign in"]],
+  customer: [["index.html", "Home"], ["shop.html", "Shop"], ["about.html", "About"], ["account.html", "My account"]],
+  staff: [["admin.html", "Catalogue and orders"], ["shop.html", "Storefront"]],
+};
 
 export function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -39,24 +45,31 @@ function renderHeader(session = { role: null, cartCount: 0 }) {
   const el = document.querySelector("[data-site-header]");
   if (!el) return;
   const here = currentPage();
-  const links = [...NAV];
-  if (session.role === "admin") links.push(["admin.html", "Staff"]);
+  const role = roleOf(session);
+  const links = NAV[role];
   const wasOpen = el.querySelector(".nav.open") !== null;
   el.className = "site-header";
   el.innerHTML = `
-    <div class="announce-bar"><div class="wrap"><strong>Delivery</strong><span>Free on orders from RM150 in Peninsular Malaysia. Self collection is always free.</span><a href="refunds.html">Delivery and returns</a></div></div>
+    <div class="announce-bar"><div class="wrap"><span>Free delivery on orders from RM150 in Peninsular Malaysia. Self collection is always free.</span><a href="refunds.html">Delivery and returns</a></div></div>
     <div class="wrap">
       <a class="brand" href="index.html">${LOGO}Tukang <span>Hardware</span></a>
       <button class="btn-plain menu-btn" type="button" aria-expanded="${wasOpen}" aria-controls="site-nav">${icon("menu", 24)}<span class="visually-hidden">Menu</span></button>
       <nav class="nav${wasOpen ? " open" : ""}" id="site-nav" aria-label="Main">
         ${links.map(([href, label]) => `<a href="${href}"${href === here ? ' aria-current="page"' : ""}>${label}</a>`).join("")}
-        <a class="cart-link" href="cart.html"${here === "cart.html" ? ' aria-current="page"' : ""}>${icon("shopping-cart")}<span>Cart</span><span class="cart-count" data-cart-count></span></a>
+        ${role === "staff"
+          ? `<button type="button" class="btn btn-secondary btn-small" data-sign-out>Sign out</button>`
+          : `<a class="cart-link" href="cart.html"${here === "cart.html" ? ' aria-current="page"' : ""}>${icon("shopping-cart")}<span>Cart</span><span class="cart-count" data-cart-count></span></a>`}
       </nav>
     </div>`;
   const btn = el.querySelector(".menu-btn");
   const nav = el.querySelector(".nav");
   btn.addEventListener("click", () => btn.setAttribute("aria-expanded", String(nav.classList.toggle("open"))));
+  el.querySelector("[data-sign-out]")?.addEventListener("click", async () => {
+    await api.logout().catch(() => {});
+    location.href = "index.html";
+  });
   updateCartCount(session.cartCount ?? 0);
+  renderFooter(session);
 }
 
 function updateCartCount(n) {
@@ -67,9 +80,13 @@ function updateCartCount(n) {
   el.closest("a").setAttribute("aria-label", n === 0 ? "Cart, empty" : `Cart, ${n} item${n === 1 ? "" : "s"}`);
 }
 
-function renderFooter() {
+function renderFooter(session = { role: null }) {
   const el = document.querySelector("[data-site-footer]");
   if (!el) return;
+  const shopLinks =
+    roleOf(session) === "staff"
+      ? [["admin.html", "Catalogue and orders"], ["shop.html", "Storefront"], ["about.html", "About us"]]
+      : [["shop.html", "All products"], ["cart.html", "Cart"], ["account.html", roleOf(session) === "customer" ? "My account and orders" : "Sign in or create an account"], ["about.html", "About us"]];
   el.className = "site-footer";
   el.innerHTML = `
     <div class="ruler" aria-hidden="true"></div>
@@ -85,10 +102,7 @@ function renderFooter() {
       <div>
         <h2>Shop</h2>
         <ul>
-          <li><a href="shop.html">All products</a></li>
-          <li><a href="cart.html">Cart</a></li>
-          <li><a href="account.html">Account and orders</a></li>
-          <li><a href="about.html">About us</a></li>
+          ${shopLinks.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join("")}
         </ul>
       </div>
       <div>
@@ -139,7 +153,7 @@ export function productCard(p) {
     <article class="card">
       <div class="card-img"><img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.imageAlt)}" loading="lazy" width="400" height="300"></div>
       <div class="card-body">
-        <span class="card-sku">${escapeHtml(p.sku)} / ${escapeHtml(CATEGORIES[p.category] ?? "")}</span>
+        <span class="card-meta">${escapeHtml(CATEGORIES[p.category] ?? "")}</span>
         <h3 class="card-title"><a href="product.html?id=${encodeURIComponent(p.id)}">${escapeHtml(p.name)}</a></h3>
         <div class="card-foot"><span class="price">${formatPrice(p.price)}</span>${stockNote}</div>
       </div>
@@ -149,7 +163,7 @@ export function productCard(p) {
 /** Checkout progress: "cart", "details" or "done". */
 export function steps(current) {
   const order = ["cart", "details", "done"];
-  const labels = { cart: "01 Cart", details: "02 Details", done: "03 Confirmation" };
+  const labels = { cart: "Cart", details: "Details", done: "Confirmation" };
   const at = order.indexOf(current);
   return `<ol class="steps" aria-label="Checkout progress">${order
     .map((s, i) => `<li${i === at ? ' aria-current="step"' : i < at ? ' class="done"' : ""}>${labels[s]}</li>`)
@@ -221,10 +235,18 @@ export function showServerError(form, statusEl, err) {
   }
 }
 
+/** Cart and checkout are for shoppers. Shows a short message to staff instead; returns false for staff. */
+export async function requireShopper(root) {
+  if (roleOf(await getSession()) !== "staff") return true;
+  root.innerHTML = `<div class="panel empty"><p>You are signed in as staff. Staff accounts do not use the cart or checkout.</p>
+    <p><a class="btn btn-secondary" href="admin.html">Go to catalogue and orders</a></p></div>`;
+  return false;
+}
+
 export async function requireAdmin() {
   const s = await getSession();
   if (s.role !== "admin") {
-    location.replace("account.html?next=admin.html");
+    location.replace("staff-login.html");
     return false;
   }
   return true;
@@ -239,6 +261,5 @@ document.addEventListener("input", (e) => {
 });
 
 renderHeader();
-renderFooter();
 renderStorageNotice();
 getSession().then(renderHeader);

@@ -22,9 +22,10 @@
 
   <script type="module">
     import { api, formatPrice, formatDate } from "./assets/api.js";
-    import { escapeHtml, steps } from "./assets/layout.js";
+    import { escapeHtml, steps, getSession, roleOf } from "./assets/layout.js";
 
-    document.getElementById("steps").innerHTML = steps("done");
+    const isStaff = roleOf(await getSession()) === "staff";
+    if (!isStaff) document.getElementById("steps").innerHTML = steps("done");
     const root = document.getElementById("order");
     try {
       const order = await api.order(new URLSearchParams(location.search).get("id") ?? "");
@@ -50,7 +51,7 @@
             <p><strong>Payment:</strong> cash on delivery</p>
           </aside>
         </div>
-        <p style="margin-top:1.5rem;display:flex;gap:.75rem;flex-wrap:wrap"><a class="btn" href="shop.html">Keep browsing</a><a class="btn btn-secondary" href="account.html">Your orders</a></p>`;
+        <p style="margin-top:1.5rem;display:flex;gap:.75rem;flex-wrap:wrap">${isStaff ? `<a class="btn btn-secondary" href="admin.html#orders">Back to orders</a>` : `<a class="btn" href="shop.html">Keep browsing</a><a class="btn btn-secondary" href="account.html">Your orders</a>`}</p>`;
     } catch (err) {
       root.innerHTML = err.status === 404
         ? `<h1>Order not found</h1><p>Orders can be opened from the browser that placed them, for 24 hours after the last visit. <a href="account.html">See your orders</a>.</p>`

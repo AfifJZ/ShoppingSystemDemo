@@ -77,7 +77,7 @@
 
   <script type="module">
     import { api, BUSINESS, formatPrice } from "./assets/api.js";
-    import { escapeHtml, validateForm, setStatus, showServerError, steps, getSession } from "./assets/layout.js";
+    import { escapeHtml, validateForm, setStatus, showServerError, steps, getSession, requireShopper } from "./assets/layout.js";
 
     document.getElementById("steps").innerHTML = steps("details");
     const form = document.getElementById("checkout");
@@ -152,8 +152,10 @@
       }
     });
 
-    toggleAddress();
-    renderSummary();
+    if (await requireShopper(document.getElementById("checkout-layout"))) {
+      toggleAddress();
+      renderSummary();
+    }
   </script>
 </body>
 </html>

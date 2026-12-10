@@ -47,7 +47,7 @@ test("new visitor gets a seeded workspace and an HttpOnly cookie", async () => {
 test("workspaces are isolated between browsers", async () => {
   const a = client();
   const b = client();
-  await a("POST", "/api/auth/quick", { role: "admin" });
+  await a("POST", "/api/auth/staff", { email: "staff@tukang.test", password: "workshop-2026" });
   const del = await a("DELETE", "/api/products/claw-hammer-16oz");
   assert.equal(del.status, 200);
   assert.equal((await a("GET", "/api/products")).json.products.length, 9);
@@ -102,9 +102,10 @@ test("checkout validates input, recomputes totals, takes stock and clears the ca
 test("order fails when stock dropped below the cart quantity", async () => {
   const c = client();
   await c("POST", "/api/cart/items", { productId: "desk-stapler", qty: 5 });
-  await c("POST", "/api/auth/quick", { role: "admin" });
+  await c("POST", "/api/auth/staff", { email: "staff@tukang.test", password: "workshop-2026" });
   const p = (await c("GET", "/api/products/desk-stapler")).json.product;
   await c("PUT", "/api/products/desk-stapler", { ...p, stock: 2 });
+  await c("POST", "/api/auth/logout", {});
   const r = await c("POST", "/api/orders", checkout);
   assert.equal(r.status, 409);
   assert.match(r.json.error, /Only 2 of Desk stapler/);
@@ -113,13 +114,13 @@ test("order fails when stock dropped below the cart quantity", async () => {
 test("admin endpoints need the admin role", async () => {
   const c = client();
   assert.equal((await c("DELETE", "/api/products/desk-stapler")).status, 403);
-  await c("POST", "/api/auth/quick", { role: "customer" });
+  await c("POST", "/api/auth/sample-customer", {});
   assert.equal((await c("POST", "/api/admin/reset-catalogue", {})).status, 403);
 });
 
 test("admin can add, edit, reset and update order status", async () => {
   const c = client();
-  await c("POST", "/api/auth/quick", { role: "admin" });
+  await c("POST", "/api/auth/staff", { email: "staff@tukang.test", password: "workshop-2026" });
   const bad = await c("POST", "/api/products", { name: "X", category: "hand", price: 5, stock: 1, description: "d", image: "../secret", imageAlt: "a" });
   assert.equal(bad.json.field, "image");
   const add = await c("POST", "/api/products", { name: "<b>Spirit level</b>", category: "measure", price: "24.5", stock: "7", description: "60 cm", image: "img/hammer.jpg", imageAlt: "Level" });
@@ -128,12 +129,14 @@ test("admin can add, edit, reset and update order status", async () => {
   assert.equal(add.json.product.name, "<b>Spirit level</b>");
   const edit = await c("PUT", `/api/products/${add.json.product.id}`, { ...add.json.product, price: 19.9 });
   assert.equal(edit.json.product.price, 19.9);
+  await c("POST", "/api/auth/logout", {});
   await c("POST", "/api/cart/items", { productId: "tape-measure-5m", qty: 1 });
   const order = (await c("POST", "/api/orders", { ...checkout, delivery: "collect", address: "" })).json.order;
+  await c("POST", "/api/auth/staff", { email: "staff@tukang.test", password: "workshop-2026" });
   const st = await c("PATCH", `/api/orders/${order.id}`, { status: "Packed" });
   assert.equal(st.json.order.status, "Packed");
   assert.equal((await c("PATCH", `/api/orders/${order.id}`, { status: "Lost" })).status, 400);
-  assert.equal((await c("GET", "/api/orders?scope=all")).json.orders.length, 1);
+  assert.equal((await c("GET", "/api/orders")).json.orders.length, 1);
   const reset = await c("POST", "/api/admin/reset-catalogue", {});
   assert.equal(reset.json.products.length, 10);
 });
@@ -206,8 +209,35 @@ test("an order can only be opened by the account that placed it, or staff", asyn
   assert.equal((await c("GET", `/api/orders/${order.id}`)).status, 200);
   await c("POST", "/api/auth/logout", {});
   assert.equal((await c("GET", `/api/orders/${order.id}`)).status, 404);
-  await c("POST", "/api/auth/quick", { role: "customer" });
+  await c("POST", "/api/auth/sample-customer", {});
   assert.equal((await c("GET", `/api/orders/${order.id}`)).status, 404);
-  await c("POST", "/api/auth/quick", { role: "admin" });
+  await c("POST", "/api/auth/staff", { email: "staff@tukang.test", password: "workshop-2026" });
   assert.equal((await c("GET", `/api/orders/${order.id}`)).status, 200);
+});
+
+test("staff access needs the staff sign-in; customers cannot become staff", async () => {
+  const c = client();
+  assert.equal((await c("POST", "/api/auth/staff", { email: "staff@tukang.test", password: "wrong-password" })).status, 401);
+  assert.equal((await c("POST", "/api/auth/staff", { email: "someone@tukang.test", password: "workshop-2026" })).status, 401);
+  assert.equal((await c("POST", "/api/auth/quick", { role: "admin" })).status, 404);
+  await c("POST", "/api/auth/register", { name: "Cust", email: "cust@example.test", password: "cust-pass-123", agree: true });
+  assert.equal((await c("GET", "/api/session")).json.role, "customer");
+  assert.equal((await c("POST", "/api/products", { name: "X" })).status, 403);
+  assert.equal((await c("GET", "/api/orders")).json.orders.length, 0);
+  assert.equal((await c("POST", "/api/auth/staff", { email: "STAFF@tukang.test", password: "workshop-2026" })).status, 200);
+  assert.equal((await c("GET", "/api/session")).json.role, "admin");
+});
+
+test("staff cannot shop, and see all orders; customers only see their own", async () => {
+  const c = client();
+  await c("POST", "/api/cart/items", { productId: "desk-stapler", qty: 1 });
+  await c("POST", "/api/orders", checkout);
+  await c("POST", "/api/auth/staff", { email: "staff@tukang.test", password: "workshop-2026" });
+  assert.equal((await c("POST", "/api/cart/items", { productId: "desk-stapler", qty: 1 })).status, 403);
+  assert.equal((await c("PUT", "/api/cart/items/desk-stapler", { qty: 2 })).status, 403);
+  assert.equal((await c("DELETE", "/api/cart/items/desk-stapler")).status, 403);
+  assert.equal((await c("POST", "/api/orders", checkout)).status, 403);
+  assert.equal((await c("GET", "/api/orders")).json.orders.length, 1);
+  await c("POST", "/api/auth/sample-customer", {});
+  assert.equal((await c("GET", "/api/orders")).json.orders.length, 0);
 });
