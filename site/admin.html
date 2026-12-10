@@ -85,7 +85,7 @@
 
   <script type="module">
     import { api, CATEGORIES, PHOTOS, ORDER_STATUSES, formatPrice, formatDate } from "./assets/api.js";
-    import { escapeHtml, validateForm, setStatus, showServerError, requireAdmin } from "./assets/layout.js";
+    import { escapeHtml, validateForm, setStatus, showServerError, requireAdmin, paymentLabel } from "./assets/layout.js";
 
     if (await requireAdmin()) {
       const form = document.getElementById("editor");
@@ -211,7 +211,7 @@
             ? orders.map((o) => `<article class="panel order">
                 <header><strong class="code">${escapeHtml(o.id)}</strong><span class="muted">${formatDate(o.createdAt)}</span></header>
                 <p>${o.lines.map((l) => `${escapeHtml(l.name)} x ${l.qty}`).join(", ")}</p>
-                <p><strong>${formatPrice(o.total)}</strong> &middot; ${escapeHtml(o.contact.name)} &middot; ${o.delivery === "door" ? "Door delivery" : "Self collection"}</p>
+                <p><strong>${formatPrice(o.total)}</strong> &middot; ${escapeHtml(o.contact.name)} &middot; ${o.delivery === "door" ? "Door delivery" : "Self collection"} &middot; ${escapeHtml(paymentLabel(o))}</p>
                 <div class="field" style="max-width:260px;margin:0">
                   <label for="st-${escapeHtml(o.id)}">Status</label>
                   <select id="st-${escapeHtml(o.id)}" data-order="${escapeHtml(o.id)}">

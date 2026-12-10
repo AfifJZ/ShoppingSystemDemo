@@ -1,12 +1,14 @@
 // Starts the Tukang Hardware demo: node server.mjs
 // Environment: PORT (default 3000), HOST (default 0.0.0.0), DB_PATH (default data/tukang.db),
 // TRUST_PROXY=1 when running behind a reverse proxy that sets X-Forwarded-For/Proto,
-// STAFF_EMAIL and STAFF_PASSWORD for the staff sign-in (defaults are in README.md).
+// STAFF_EMAIL and STAFF_PASSWORD for the staff sign-in (defaults are in README.md),
+// STRIPE_SECRET_KEY (sk_test_ only) to turn on card payments, PUBLIC_URL for Stripe return links.
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { openDb } from "./server/db.mjs";
 import { createApp } from "./server/app.mjs";
+import { createStripe } from "./server/stripe.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.argv[2] ?? process.env.PORT ?? 3000);
@@ -14,12 +16,26 @@ const host = process.env.HOST ?? "0.0.0.0";
 const dbPath = resolve(root, process.env.DB_PATH ?? "data/tukang.db");
 
 const db = openDb(dbPath);
+
+// Card payments run only with a Stripe test-mode key; live keys are refused so no real money moves.
+let stripe = null;
+const stripeKey = process.env.STRIPE_SECRET_KEY;
+if (stripeKey) {
+  try {
+    stripe = createStripe(stripeKey);
+    console.log("Card payments: Stripe test mode is on.");
+  } catch (err) {
+    console.warn(`Card payments are off: ${err.message}`);
+  }
+}
 const app = createApp({
   db,
   staticDir: resolve(root, "site"),
   trustProxy: process.env.TRUST_PROXY === "1",
-  staffEmail: process.env.STAFF_EMAIL,
-  staffPassword: process.env.STAFF_PASSWORD,
+  staffEmail: process.env.STAFF_EMAIL || undefined,
+  staffPassword: process.env.STAFF_PASSWORD || undefined,
+  stripe,
+  publicUrl: process.env.PUBLIC_URL,
 });
 
 if (!process.env.STAFF_PASSWORD) {

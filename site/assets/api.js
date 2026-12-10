@@ -59,11 +59,16 @@ export const api = {
   setCartQty: (id, qty) => request("PUT", `/api/cart/items/${enc(id)}`, { qty }).then((d) => notifyCart(d.cart)),
   removeFromCart: (id) => request("DELETE", `/api/cart/items/${enc(id)}`).then((d) => notifyCart(d.cart)),
 
+  /** Returns { order } for cash on delivery, or { order, checkoutUrl } for a card payment on Stripe. */
   placeOrder: (data) =>
     request("POST", "/api/orders", data).then((d) => {
       notifyCart({ count: 0 });
-      return d.order;
+      return d;
     }),
+  cancelPayment: (id) => request("POST", `/api/orders/${enc(id)}/cancel-payment`, {}).then((d) => {
+    notifyCart(d.cart);
+    return d;
+  }),
   orders: (all = false) => request("GET", all ? "/api/orders?scope=all" : "/api/orders").then((d) => d.orders),
   order: (id) => request("GET", `/api/orders/${enc(id)}`).then((d) => d.order),
   setOrderStatus: (id, status) => request("PATCH", `/api/orders/${enc(id)}`, { status }).then((d) => d.order),

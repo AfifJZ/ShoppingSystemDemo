@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { extname, join, normalize, sep } from "node:path";
+import { extname, join, normalize, resolve, sep } from "node:path";
 import { transaction, seedProducts, purgeIdleWorkspaces } from "./db.mjs";
 import { BUSINESS, CATEGORIES, PHOTOS, ORDER_STATUSES, LIMITS } from "../site/assets/config.js";
 
@@ -125,8 +125,11 @@ export function createApp({
   secureCookies = "auto",
   staffEmail = "staff@tukang.test",
   staffPassword = "workshop-2026",
+  stripe = null,
+  publicUrl = null,
 }) {
   staffEmail = staffEmail.trim().toLowerCase();
+  staticDir = resolve(staticDir);
   const loginLimiter = rateLimiter(10, 10 * 60 * 1000, now);
   const workspaceLimiter = rateLimiter(60, HOUR, now);
   const writeLimiter = rateLimiter(300, 60 * 1000, now);
@@ -181,6 +184,12 @@ export function createApp({
     order: db.prepare("SELECT * FROM orders WHERE workspace_id = ? AND id = ?"),
     lines: db.prepare("SELECT * FROM order_lines WHERE order_id = ?"),
     setStatus: db.prepare("UPDATE orders SET status = ? WHERE workspace_id = ? AND id = ?"),
+    setPayment: db.prepare("UPDATE orders SET payment_status = ? WHERE id = ?"),
+    setSession: db.prepare("UPDATE orders SET stripe_session_id = ? WHERE id = ?"),
+    markPaid: db.prepare("UPDATE orders SET payment_status = 'paid', status = 'Received', paid_at = ? WHERE id = ? AND payment_status = 'pending'"),
+    markCancelled: db.prepare("UPDATE orders SET payment_status = 'cancelled', status = 'Cancelled' WHERE id = ? AND payment_status = 'pending'"),
+    giveStock: db.prepare("UPDATE products SET stock = stock + ? WHERE workspace_id = ? AND id = ?"),
+    pendingOrders: db.prepare("SELECT * FROM orders WHERE workspace_id = ? AND payment_status = 'pending'"),
     userCount: db.prepare("SELECT COUNT(*) AS n FROM users WHERE workspace_id = ?"),
     userByEmail: db.prepare("SELECT * FROM users WHERE workspace_id = ? AND email = ?"),
     insertUser: db.prepare("INSERT INTO users (id, workspace_id, name, email, salt, hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"),
@@ -258,6 +267,7 @@ export function createApp({
       delivery: o.delivery,
       payment: o.payment,
       contact: { name: o.name, phone: o.phone, address: o.address, note: o.note },
+      paymentStatus: o.payment_status,
       lines: q.lines.all(o.id).map((l) => ({ id: l.product_id, name: l.name, price: sen(l.price_sen), qty: Number(l.qty) })),
       subtotal: sen(o.subtotal_sen),
       deliveryFee: sen(o.delivery_sen),
@@ -289,6 +299,38 @@ export function createApp({
   const staffSalt = randomBytes(16).toString("hex");
   const staffCredential = hashPassword(staffPassword, staffSalt).then((hash) => ({ salt: staffSalt, hash }));
 
+  // ---------- card payments (Stripe test mode) ----------
+
+  function siteOrigin(req) {
+    if (publicUrl) return publicUrl.replace(/\/$/, "");
+    return `${isHttps(req) ? "https" : "http"}://${req.headers.host}`;
+  }
+
+  /** Cancels an unpaid card order: stock goes back on the shelf and the items back into the cart. */
+  function releaseOrder(order) {
+    transaction(db, () => {
+      if (!Number(q.markCancelled.run(order.id).changes)) return;
+      for (const l of q.lines.all(order.id)) {
+        q.giveStock.run(l.qty, order.workspace_id, l.product_id);
+        const inCart = Number(q.cartQty.get(order.workspace_id, l.product_id)?.qty ?? 0);
+        if (q.product.get(order.workspace_id, l.product_id)) q.upsertCart.run(order.workspace_id, l.product_id, inCart + Number(l.qty));
+      }
+    });
+  }
+
+  /** Asks Stripe for the current state of a pending card order and records it. Never trusts the browser. */
+  async function syncPayment(order) {
+    if (!order || order.payment_status !== "pending" || !order.stripe_session_id || !stripe) return order;
+    try {
+      const session = await stripe.retrieveCheckoutSession(order.stripe_session_id);
+      if (session.payment_status === "paid") q.markPaid.run(now(), order.id);
+      else if (session.status === "expired") releaseOrder(order);
+    } catch (err) {
+      console.error("Stripe check failed:", err.message);
+    }
+    return q.order.get(order.workspace_id, order.id);
+  }
+
   // ---------- routes ----------
 
   const routes = [
@@ -298,6 +340,7 @@ export function createApp({
       name: ctx.name,
       email: ctx.email,
       cartCount: cartSummary(ctx.ws).count,
+      cardPayments: Boolean(stripe),
       workspaceHours: BUSINESS.workspaceHours,
     })],
 
@@ -394,11 +437,12 @@ export function createApp({
       return { cart: cartSummary(ctx.ws) };
     }],
 
-    ["POST", /^\/api\/orders$/, (ctx, req, url, params, body) => {
+    ["POST", /^\/api\/orders$/, async (ctx, req, url, params, body) => {
       requireShopper(ctx);
       const delivery = body.delivery === "collect" ? "collect" : body.delivery === "door" ? "door" : null;
       if (!delivery) throw new HttpError(400, "Choose a delivery method.", "delivery");
-      if (body.payment !== "cod") throw new HttpError(400, "Only cash on delivery is available.", "payment");
+      const payment = body.payment === "card" && stripe ? "card" : body.payment === "cod" ? "cod" : null;
+      if (!payment) throw new HttpError(400, stripe ? "Choose a payment method." : "Only cash on delivery is available.", "payment");
       if (body.agree !== true) throw new HttpError(400, "Tick the box to accept the terms before placing the order.", "agree");
       const contact = {
         name: text(body.name, "name", "Full name", { max: 80 }),
@@ -420,24 +464,67 @@ export function createApp({
         }
         const subtotalSen = rows.reduce((s, r) => s + Number(r.price_sen) * Number(r.qty), 0);
         const deliverySen = delivery === "collect" || subtotalSen >= BUSINESS.freeDeliveryFrom * 100 ? 0 : BUSINESS.deliveryFee * 100;
-        q.insertOrder.run(id, ctx.ws, ctx.userId, now(), ORDER_STATUSES[0], delivery, "cod", contact.name, contact.phone, contact.address, contact.note, subtotalSen, deliverySen, subtotalSen + deliverySen);
+        q.insertOrder.run(id, ctx.ws, ctx.userId, now(), payment === "card" ? "Awaiting payment" : "Received", delivery, payment, contact.name, contact.phone, contact.address, contact.note, subtotalSen, deliverySen, subtotalSen + deliverySen);
+        q.setPayment.run(payment === "card" ? "pending" : "due", id);
         for (const r of rows) {
           q.insertLine.run(id, r.product_id, r.name, r.price_sen, r.qty);
           q.takeStock.run(r.qty, ctx.ws, r.product_id, r.qty);
         }
         q.clearCart.run(ctx.ws);
       });
-      return [201, { order: orderJson(q.order.get(ctx.ws, id)) }];
+      if (payment === "cod") return [201, { order: orderJson(q.order.get(ctx.ws, id)) }];
+
+      // Card: stock is held while the customer pays on Stripe's hosted page. Amounts come from the database.
+      const order = q.order.get(ctx.ws, id);
+      const origin = siteOrigin(req);
+      const lineItems = q.lines.all(id).map((l) => ({ quantity: Number(l.qty), price_data: { currency: "myr", unit_amount: Number(l.price_sen), product_data: { name: l.name } } }));
+      if (Number(order.delivery_sen) > 0) lineItems.push({ quantity: 1, price_data: { currency: "myr", unit_amount: Number(order.delivery_sen), product_data: { name: "Delivery" } } });
+      try {
+        const session = await stripe.createCheckoutSession({
+          mode: "payment",
+          payment_method_types: ["card"],
+          line_items: lineItems,
+          client_reference_id: id,
+          metadata: { order_id: id },
+          success_url: `${origin}/order.html?id=${encodeURIComponent(id)}`,
+          cancel_url: `${origin}/checkout.html?cancelled=${encodeURIComponent(id)}`,
+          expires_at: Math.floor(now() / 1000) + 30 * 60,
+        });
+        q.setSession.run(session.id, id);
+        return [201, { order: orderJson(q.order.get(ctx.ws, id)), checkoutUrl: session.url }];
+      } catch (err) {
+        console.error("Stripe checkout failed:", err.message);
+        releaseOrder(order);
+        throw new HttpError(502, "Card payment could not start. Your cart is unchanged. Try again, or choose cash on delivery.");
+      }
+    }],
+
+    // The customer came back from Stripe without paying. Stripe is asked first, so a paid order is never cancelled.
+    ["POST", /^\/api\/orders\/([\w-]+)\/cancel-payment$/, async (ctx, req, url, [id]) => {
+      let row = q.order.get(ctx.ws, id);
+      if (!row || (row.user_id ?? null) !== (ctx.userId ?? null)) throw new HttpError(404, "Order not found.");
+      row = await syncPayment(row);
+      if (row.payment_status === "pending") {
+        try {
+          if (row.stripe_session_id) await stripe?.expireCheckoutSession(row.stripe_session_id);
+        } catch (err) {
+          console.error("Stripe expire failed:", err.message);
+        }
+        row = await syncPayment(row);
+        if (row.payment_status === "pending") releaseOrder(row);
+      }
+      return { order: orderJson(q.order.get(ctx.ws, id)), cart: cartSummary(ctx.ws) };
     }],
 
     // Staff see every order in the workspace; customers and guests only their own.
-    ["GET", /^\/api\/orders$/, (ctx) => {
+    ["GET", /^\/api\/orders$/, async (ctx) => {
+      for (const p of q.pendingOrders.all(ctx.ws)) await syncPayment(p);
       const rows = ctx.role === "admin" ? q.ordersAll.all(ctx.ws) : q.ordersFor.all(ctx.ws, ctx.userId);
       return { orders: rows.map(orderJson) };
     }],
 
-    ["GET", /^\/api\/orders\/([\w-]+)$/, (ctx, req, url, [id]) => {
-      const row = q.order.get(ctx.ws, id);
+    ["GET", /^\/api\/orders\/([\w-]+)$/, async (ctx, req, url, [id]) => {
+      const row = await syncPayment(q.order.get(ctx.ws, id));
       // Staff see every order in the workspace; everyone else only their own (guests: orders placed while signed out).
       if (!row || (ctx.role !== "admin" && (row.user_id ?? null) !== (ctx.userId ?? null))) throw new HttpError(404, "Order not found.");
       return { order: orderJson(row) };

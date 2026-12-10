@@ -22,16 +22,21 @@
 
   <script type="module">
     import { api, formatPrice, formatDate } from "./assets/api.js";
-    import { escapeHtml, steps, getSession, roleOf } from "./assets/layout.js";
+    import { escapeHtml, steps, getSession, roleOf, paymentLabel } from "./assets/layout.js";
 
     const isStaff = roleOf(await getSession()) === "staff";
     if (!isStaff) document.getElementById("steps").innerHTML = steps("done");
     const root = document.getElementById("order");
-    try {
-      const order = await api.order(new URLSearchParams(location.search).get("id") ?? "");
+    const id = new URLSearchParams(location.search).get("id") ?? "";
+    const headings = {
+      pending: ["Confirming your payment", "Stripe is confirming the card payment. This page updates by itself."],
+      cancelled: ["Payment cancelled", "The card payment was not completed, so this order was cancelled and the items went back in your cart."],
+    };
+    function render(order) {
+      const [title, lead] = headings[order.paymentStatus] ?? ["Order received", "You can follow it from your account."];
       root.innerHTML = `
-        <h1>Order received</h1>
-        <p>Order <span class="code">${escapeHtml(order.id)}</span>, ${formatDate(order.createdAt)}. Status: <strong>${escapeHtml(order.status)}</strong>. You can follow it from your account.</p>
+        <h1>${title}</h1>
+        <p>Order <span class="code">${escapeHtml(order.id)}</span>, ${formatDate(order.createdAt)}. Status: <strong>${escapeHtml(order.status)}</strong>. ${lead}</p>
         <div class="layout-2">
           <div class="table-wrap">
             <table class="data">
@@ -48,10 +53,20 @@
               <dt class="total">Total</dt><dd class="total">${formatPrice(order.total)}</dd>
             </dl>
             <p><strong>${order.delivery === "door" ? "Door delivery to" : "Self collection"}</strong>${order.delivery === "door" ? `<br>${escapeHtml(order.contact.address).replace(/\n/g, "<br>")}` : ""}</p>
-            <p><strong>Payment:</strong> cash on delivery</p>
+            <p><strong>Payment:</strong> ${escapeHtml(paymentLabel(order))}${order.payment === "card" ? " (Stripe test mode)" : ""}</p>
           </aside>
         </div>
         <p style="margin-top:1.5rem;display:flex;gap:.75rem;flex-wrap:wrap">${isStaff ? `<a class="btn btn-secondary" href="admin.html#orders">Back to orders</a>` : `<a class="btn" href="shop.html">Keep browsing</a><a class="btn btn-secondary" href="account.html">Your orders</a>`}</p>`;
+    }
+    try {
+      let order = await api.order(id);
+      render(order);
+      // Coming back from Stripe the payment is usually confirmed already; if not, check a few more times.
+      for (let i = 0; i < 5 && order.paymentStatus === "pending"; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        order = await api.order(id);
+        render(order);
+      }
     } catch (err) {
       root.innerHTML = err.status === 404
         ? `<h1>Order not found</h1><p>Orders can be opened from the browser that placed them, for 24 hours after the last visit. <a href="account.html">See your orders</a>.</p>`

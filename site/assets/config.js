@@ -33,7 +33,7 @@ export const PHOTOS = [
   "img/perforator.jpg",
 ];
 
-export const ORDER_STATUSES = ["Received", "Packed", "Out for delivery", "Ready for collection", "Completed", "Cancelled"];
+export const ORDER_STATUSES = ["Awaiting payment", "Received", "Packed", "Out for delivery", "Ready for collection", "Completed", "Cancelled"];
 
 export const LIMITS = {
   productsPerWorkspace: 50,

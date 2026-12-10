@@ -7,7 +7,7 @@ A small online hardware shop built as a student portfolio project. It is a worki
 - Catalogue with search (by name, description or SKU), category filter and sorting
 - Product pages with specifications and live stock
 - Server-side cart; delivery is RM8, free from RM150 or with self collection
-- Checkout with validation on both sides, a terms checkbox and cash on delivery only (no card or bank details are ever asked for)
+- Checkout with validation on both sides, a terms checkbox, and two payment options: cash on delivery, or card through Stripe Checkout in test mode
 - Prices, stock and totals are recomputed on the server inside one transaction, so a tampered request cannot change them
 - Optional accounts with scrypt-hashed passwords and HttpOnly session cookies
 - Staff view behind its own sign-in: add, edit and delete products, restore the catalogue, move orders through statuses. Customers and guests get 403 from every staff endpoint.
@@ -25,7 +25,7 @@ A small online hardware shop built as a student portfolio project. It is a worki
 
 ## Run locally
 
-Needs Node.js 22.13 or newer (for `node:sqlite`).
+Needs Node.js 22.13 or newer (for `node:sqlite` and `--env-file-if-exists`). Settings can go in a `.env` file (copy `.env.example`).
 
 ```
 npm start
@@ -41,8 +41,21 @@ Then open http://localhost:3000/. Settings:
 | `TRUST_PROXY` | unset | Set to `1` behind a reverse proxy so client IPs and HTTPS are read from `X-Forwarded-*` headers |
 | `STAFF_EMAIL` | `staff@tukang.test` | Staff sign-in email |
 | `STAFF_PASSWORD` | `workshop-2026` | Staff sign-in password. Change it for any public deployment you do not want reviewers to use. |
+| `STRIPE_SECRET_KEY` | unset | Stripe **test** secret key (`sk_test_...`). Turns on card payments. |
+| `PUBLIC_URL` | request host | Base address for Stripe return links, e.g. `https://shop.example.com` |
 
-No secret keys are needed.
+No secret keys are needed for the shop itself. Card payments are optional (see below).
+
+## Card payments (Stripe test mode)
+
+1. Create a free Stripe account and open the test-mode API keys page: https://dashboard.stripe.com/test/apikeys
+2. Copy `.env.example` to `.env` and set `STRIPE_SECRET_KEY` to the **test** secret key (`sk_test_...`). `.env` is ignored by git; never commit a key or paste it anywhere public.
+3. Run `npm start`. The log says "Card payments: Stripe test mode is on" and the Card option appears at checkout.
+4. Pay with Stripe's test card `4242 4242 4242 4242`, any future expiry date and any CVC.
+
+How it works: the server holds the stock, creates a Checkout Session with prices from its own database, and sends the customer to Stripe's hosted page. When they come back, the server asks Stripe for the session's status and only then marks the order paid. If they cancel, or the session expires after 30 minutes, the order is cancelled, the stock is released and the items go back in the cart. Live keys (`sk_live_`) are refused, so no real money can move. Card details never touch this server.
+
+Set `PUBLIC_URL` when deploying so Stripe's return links point at your domain.
 
 ## Roles
 

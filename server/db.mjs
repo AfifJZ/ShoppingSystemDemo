@@ -86,7 +86,16 @@ export function openDb(file = ":memory:") {
   const db = new DatabaseSync(file);
   if (file !== ":memory:") db.exec("PRAGMA journal_mode = WAL;");
   db.exec(SCHEMA);
+  migrate(db);
   return db;
+}
+
+/** Adds columns introduced after the first release to existing databases. */
+function migrate(db) {
+  const cols = new Set(db.prepare("PRAGMA table_info(orders)").all().map((c) => c.name));
+  if (!cols.has("payment_status")) db.exec("ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'due'");
+  if (!cols.has("stripe_session_id")) db.exec("ALTER TABLE orders ADD COLUMN stripe_session_id TEXT");
+  if (!cols.has("paid_at")) db.exec("ALTER TABLE orders ADD COLUMN paid_at INTEGER");
 }
 
 /** Runs fn inside one write transaction; rolls back if it throws. */

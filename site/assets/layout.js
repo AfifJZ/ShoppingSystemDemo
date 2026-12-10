@@ -188,6 +188,12 @@ export function productCard(p) {
     </article>`;
 }
 
+/** Plain-language payment state for an order. */
+export function paymentLabel(order) {
+  if (order.payment !== "card") return "Cash on delivery";
+  return { paid: "Card, paid", pending: "Card, waiting for confirmation", cancelled: "Card payment cancelled" }[order.paymentStatus] ?? "Card";
+}
+
 /** Checkout progress: "cart", "details" or "done". */
 export function steps(current) {
   const order = ["cart", "details", "done"];

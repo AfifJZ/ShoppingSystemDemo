@@ -16,6 +16,7 @@
   <main id="main" class="wrap section">
     <div id="steps"></div>
     <h1>Checkout</h1>
+    <p class="notice" id="payment-cancelled" hidden>Card payment cancelled. Your items are back in your cart.</p>
     <p class="notice">Orders placed on this site are not fulfilled or charged. Your details are deleted 24 hours after your last visit.</p>
 
     <div class="layout-2" style="margin-top:1.5rem" id="checkout-layout">
@@ -54,7 +55,7 @@
           <label class="radio-card"><input type="radio" name="payment" value="cod" checked>
             <span><strong>Cash on delivery</strong><br><span class="hint">Pay when the order arrives or is collected.</span></span></label>
           <label class="radio-card"><input type="radio" name="payment" value="card" disabled>
-            <span><strong>Card or online banking</strong><br><span class="hint">Currently unavailable. Card details are never collected on this site.</span></span></label>
+            <span><strong>Card</strong><br><span class="hint" id="card-hint">Currently unavailable. Card details are never collected on this site.</span></span></label>
         </fieldset>
 
         <div class="field">
@@ -86,9 +87,16 @@
     document.getElementById("door-hint").textContent =
       `${formatPrice(BUSINESS.deliveryFee)}, free on orders from ${formatPrice(BUSINESS.freeDeliveryFrom)}. Peninsular Malaysia only.`;
 
+    const submitButton = form.querySelector('button[type="submit"]');
     getSession().then((s) => {
       if (s.signedIn && s.name && !form.name.value && s.role === "customer" && s.email) form.name.value = s.name;
+      if (s.cardPayments) {
+        form.querySelector('input[value="card"]').disabled = false;
+        document.getElementById("card-hint").textContent =
+          "Pay on Stripe's secure page. Test mode, so no real charge: use card 4242 4242 4242 4242, any future date and any CVC.";
+      }
     });
+    const payment = () => form.payment.value;
 
     const delivery = () => form.delivery.value;
 
@@ -126,25 +134,27 @@
         toggleAddress();
         renderSummary();
       }
+      if (e.target.name === "payment") submitButton.textContent = payment() === "card" ? "Continue to payment" : "Place order";
     });
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!validateForm(form)) return setStatus(status, "Check the highlighted fields.");
-      const button = form.querySelector('button[type="submit"]');
+      const button = submitButton;
       button.disabled = true;
       setStatus(status, "");
       try {
-        const order = await api.placeOrder({
+        const { order, checkoutUrl } = await api.placeOrder({
           name: form.name.value,
           phone: form.phone.value,
           address: delivery() === "door" ? form.address.value : "",
           note: form.note.value,
           delivery: delivery(),
-          payment: "cod",
+          payment: payment(),
           agree: form.agree.checked,
         });
-        location.href = `order.html?id=${encodeURIComponent(order.id)}`;
+        // Card orders continue on Stripe's hosted page; Stripe sends the customer back to the order page.
+        location.href = checkoutUrl ?? `order.html?id=${encodeURIComponent(order.id)}`;
       } catch (err) {
         button.disabled = false;
         showServerError(form, status, err);
@@ -153,8 +163,24 @@
     });
 
     if (await requireShopper(document.getElementById("checkout-layout"))) {
-      toggleAddress();
-      renderSummary();
+      // Back from Stripe without paying: release the held order and restore the cart before showing it.
+      const cancelled = new URLSearchParams(location.search).get("cancelled");
+      let paidAlready = null;
+      if (cancelled) {
+        try {
+          const { order } = await api.cancelPayment(cancelled);
+          if (order.paymentStatus === "paid") paidAlready = order.id;
+          else document.getElementById("payment-cancelled").hidden = false;
+        } catch {
+          /* unknown or someone else's order: nothing to restore */
+        }
+        history.replaceState(null, "", location.pathname);
+      }
+      if (paidAlready) location.replace(`order.html?id=${encodeURIComponent(paidAlready)}`);
+      else {
+        toggleAddress();
+        renderSummary();
+      }
     }
   </script>
 </body>

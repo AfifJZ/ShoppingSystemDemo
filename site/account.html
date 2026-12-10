@@ -106,7 +106,7 @@
 
   <script type="module">
     import { api, formatPrice, formatDate } from "./assets/api.js";
-    import { escapeHtml, validateForm, setStatus, showServerError, refreshSession, getSession, roleOf } from "./assets/layout.js";
+    import { escapeHtml, validateForm, setStatus, showServerError, refreshSession, getSession, roleOf, paymentLabel } from "./assets/layout.js";
 
     // Staff have no customer account; their area is the catalogue and orders.
     if (roleOf(await getSession()) === "staff") location.replace("admin.html");
@@ -120,7 +120,7 @@
       return orders.map((o) => `<article class="panel order">
           <header><strong class="code">${escapeHtml(o.id)}</strong><span class="muted">${formatDate(o.createdAt)}</span></header>
           <p>${o.lines.map((l) => `${escapeHtml(l.name)} x ${l.qty}`).join(", ")}</p>
-          <p><strong>${formatPrice(o.total)}</strong> &middot; ${o.delivery === "door" ? "Door delivery" : "Self collection"} &middot; Status: ${escapeHtml(o.status)}</p>
+          <p><strong>${formatPrice(o.total)}</strong> &middot; ${o.delivery === "door" ? "Door delivery" : "Self collection"} &middot; ${escapeHtml(paymentLabel(o))} &middot; Status: ${escapeHtml(o.status)}</p>
           <a href="order.html?id=${encodeURIComponent(o.id)}">View order</a>
         </article>`).join("");
     }
