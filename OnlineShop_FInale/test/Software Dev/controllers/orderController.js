@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Stripe = require('stripe');
-const stripe = Stripe('sk_test_51Rc9HMHBXBu7SDDOUmCL4Ig9IvclHP8f9SBTbLkllKEkB1ys8ukPFX4Av2evWRvVTEkfFAVBk7cwv49siOfJpgrb00Hh2ra1Sx'); // Replace with your Stripe secret key
+const stripe = Stripe(process.env.STRIPE_SECRET_KEY); // set STRIPE_SECRET_KEY in the environment (never commit keys)
 
 exports.processOrder = (req, res) => {
     const orderData = {

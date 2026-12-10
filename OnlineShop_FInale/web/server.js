@@ -7,7 +7,7 @@ const { v4: uuidv4 } = require('uuid');
 
 const app = express();
 const PORT = 3000;
-const stripe = Stripe('sk_test_51Rc9HMHBXBu7SDDOUmCL4Ig9IvclHP8f9SBTbLkllKEkB1ys8ukPFX4Av2evWRvVTEkfFAVBk7cwv49siOfJpgrb00Hh2ra1Sx'); // Replace with your Stripe secret key
+const stripe = Stripe(process.env.STRIPE_SECRET_KEY); // set STRIPE_SECRET_KEY in the environment (never commit keys)
 
 // Serve static files from the web directory
 app.use(express.static(path.join(__dirname)));
