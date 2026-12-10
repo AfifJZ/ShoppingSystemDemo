@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cookies and storage | Tukang Hardware (demo)</title>
+  <title>Cookies and storage | Tukang Hardware</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/site.css">
   <script type="module" src="assets/layout.js"></script>
@@ -14,31 +14,32 @@
 
   <main id="main" class="wrap">
     <article class="prose">
+      <p class="eyebrow">Policy</p>
       <h1>Cookies and storage</h1>
       <p class="updated">Last updated 11 December 2026</p>
 
-      <h2>Cookies</h2>
-      <p>This site sets no cookies. It has no analytics, advertising, social media widgets or other trackers, and it loads nothing from third-party servers.</p>
+      <h2>The one cookie we set</h2>
+      <table>
+        <thead><tr><th scope="col">Name</th><th scope="col">Purpose</th><th scope="col">Lasts</th></tr></thead>
+        <tbody>
+          <tr><td class="code">th_sid</td><td>Links your browser to your private workspace (cart, account, orders). HttpOnly, so page scripts cannot read it, and SameSite=Lax.</td><td>24 hours, renewed while you use the site</td></tr>
+        </tbody>
+      </table>
+      <p>This cookie is strictly necessary for the shop to work, so it is set without asking. There are no analytics, advertising, social media or other tracking cookies, and the site loads nothing from third-party servers.</p>
 
       <h2>Local storage</h2>
-      <p>The shop uses your browser's local storage instead. These entries are needed for the site to work, so they are set without asking. None of them leave your device.</p>
       <table>
         <thead><tr><th scope="col">Key</th><th scope="col">Purpose</th></tr></thead>
         <tbody>
-          <tr><td class="code">th.cart.v1</td><td>Items in your cart</td></tr>
-          <tr><td class="code">th.session.v1</td><td>Whether you are signed in, and as which role</td></tr>
-          <tr><td class="code">th.users.v1</td><td>Accounts created in this browser</td></tr>
-          <tr><td class="code">th.orders.v1</td><td>Demo orders placed in this browser</td></tr>
-          <tr><td class="code">th.products.v1</td><td>Catalogue changes made in the admin view</td></tr>
-          <tr><td class="code">th.storageNotice.v1</td><td>Remembers that you dismissed the storage notice</td></tr>
+          <tr><td class="code">th.storageNotice.v2</td><td>Remembers that you closed the cookie notice, so it does not show on every page.</td></tr>
         </tbody>
       </table>
 
-      <h2>Removing it</h2>
-      <p>Use "Delete all data stored by this site" on the <a href="account.html">account page</a>, or clear site data in your browser settings.</p>
+      <h2>Removing them</h2>
+      <p>Use "Delete my data now" on the <a href="account.html">account page</a>, or clear this site's data in your browser settings.</p>
 
       <h2>If this changes</h2>
-      <p>If analytics or any other optional storage were ever added, the site would ask for your consent first, with a "Reject" option as easy to use as "Accept", and this page would be updated.</p>
+      <p>If analytics or any other optional cookies were ever added, the site would ask for your consent first, with a "Reject" option as easy to use as "Accept", and this page would be updated.</p>
     </article>
   </main>
 

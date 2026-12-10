@@ -1,5 +1,5 @@
 // SQLite storage using Node's built-in node:sqlite. Every row belongs to a
-// demo workspace, which is tied to one browser by the session cookie, so
+// workspace, which is tied to one browser by the session cookie, so
 // visitors never see each other's accounts, carts or orders.
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";

@@ -8,7 +8,7 @@ import { openDb } from "./server/db.mjs";
 import { createApp } from "./server/app.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
-const port = Number(process.env.PORT ?? 3000);
+const port = Number(process.argv[2] ?? process.env.PORT ?? 3000);
 const host = process.env.HOST ?? "0.0.0.0";
 const dbPath = resolve(root, process.env.DB_PATH ?? "data/tukang.db");
 

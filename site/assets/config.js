@@ -2,7 +2,7 @@
 
 export const BUSINESS = {
   name: "Tukang Hardware",
-  status: "Student portfolio demo. Not a registered business and not a real shop.",
+  status: "A portfolio project by AfifJZ. Not a registered business: orders are not fulfilled or charged.",
   country: "Malaysia",
   currency: "MYR",
   contactUrl: "https://github.com/AfifJZ/ShoppingSystemDemo/issues",

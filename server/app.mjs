@@ -1,4 +1,4 @@
-// HTTP API and static file server for the Tukang Hardware demo.
+// HTTP API and static file server for Tukang Hardware.
 // No dependencies: node:http, node:crypto and node:sqlite only.
 import { readFile } from "node:fs/promises";
 import { randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
@@ -216,7 +216,7 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
   }
 
   function requireAdmin(ctx) {
-    if (ctx.role !== "admin") throw new HttpError(403, "This needs the demo admin role.");
+    if (ctx.role !== "admin") throw new HttpError(403, "This needs the staff role.");
   }
 
   function cartSummary(ws, delivery = "door") {
@@ -309,7 +309,7 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
       requireAdmin(ctx);
       const input = productInput(body);
       const { n, maxPos } = q.productCount.get(ctx.ws);
-      if (Number(n) >= LIMITS.productsPerWorkspace) throw new HttpError(409, `The demo catalogue holds at most ${LIMITS.productsPerWorkspace} products.`);
+      if (Number(n) >= LIMITS.productsPerWorkspace) throw new HttpError(409, `The catalogue holds at most ${LIMITS.productsPerWorkspace} products.`);
       const base = slugify(input.name) || "product";
       let id = base;
       for (let i = 2; q.product.get(ctx.ws, id); i++) id = `${base}-${i}`;
@@ -376,7 +376,7 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
     ["POST", /^\/api\/orders$/, (ctx, req, url, params, body) => {
       const delivery = body.delivery === "collect" ? "collect" : body.delivery === "door" ? "door" : null;
       if (!delivery) throw new HttpError(400, "Choose a delivery method.", "delivery");
-      if (body.payment !== "cod") throw new HttpError(400, "Only cash on delivery is available in this demo.", "payment");
+      if (body.payment !== "cod") throw new HttpError(400, "Only cash on delivery is available.", "payment");
       if (body.agree !== true) throw new HttpError(400, "Tick the box to accept the terms before placing the order.", "agree");
       const contact = {
         name: text(body.name, "name", "Full name", { max: 80 }),
@@ -388,7 +388,7 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
       };
       const id = `TH-${now().toString(36).toUpperCase()}${randomBytes(2).toString("hex").toUpperCase()}`;
       transaction(db, () => {
-        if (Number(q.orderCount.get(ctx.ws).n) >= LIMITS.ordersPerWorkspace) throw new HttpError(409, "This demo workspace has reached its order limit.");
+        if (Number(q.orderCount.get(ctx.ws).n) >= LIMITS.ordersPerWorkspace) throw new HttpError(409, "This session has reached its order limit.");
         const rows = q.cart.all(ctx.ws);
         if (rows.length === 0) throw new HttpError(400, "Your cart is empty.");
         for (const r of rows) {
@@ -416,7 +416,8 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
 
     ["GET", /^\/api\/orders\/([\w-]+)$/, (ctx, req, url, [id]) => {
       const row = q.order.get(ctx.ws, id);
-      if (!row) throw new HttpError(404, "Order not found.");
+      // Staff see every order in the workspace; everyone else only their own (guests: orders placed while signed out).
+      if (!row || (ctx.role !== "admin" && (row.user_id ?? null) !== (ctx.userId ?? null))) throw new HttpError(404, "Order not found.");
       return { order: orderJson(row) };
     }],
 
@@ -433,8 +434,8 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
       const password = typeof body.password === "string" ? body.password : "";
       if (password.length < 8 || password.length > 200) throw new HttpError(400, "Use at least 8 characters.", "password");
       if (body.agree !== true) throw new HttpError(400, "Tick the box to create an account.", "agree");
-      if (Number(q.userCount.get(ctx.ws).n) >= LIMITS.usersPerWorkspace) throw new HttpError(409, "This demo workspace has reached its account limit.");
-      if (q.userByEmail.get(ctx.ws, email)) throw new HttpError(409, "An account with this email already exists in your demo workspace.", "email");
+      if (Number(q.userCount.get(ctx.ws).n) >= LIMITS.usersPerWorkspace) throw new HttpError(409, "This session has reached its account limit.");
+      if (q.userByEmail.get(ctx.ws, email)) throw new HttpError(409, "An account with this email already exists.", "email");
       const salt = randomBytes(16).toString("hex");
       const id = randomUUID();
       q.insertUser.run(id, ctx.ws, name, email, salt, await hashPassword(password, salt), now());
@@ -455,10 +456,10 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
       return { name: user.name, email: user.email, role: "customer" };
     }],
 
-    ["POST", /^\/api\/auth\/demo$/, (ctx, req, url, params, body) => {
-      if (body.role === "admin") q.setIdentity.run("demo-admin", "admin", "Demo admin", null, ctx.sid);
-      else if (body.role === "customer") q.setIdentity.run("demo-customer", "customer", "Demo customer", null, ctx.sid);
-      else throw new HttpError(400, "Unknown demo role.");
+    ["POST", /^\/api\/auth\/quick$/, (ctx, req, url, params, body) => {
+      if (body.role === "admin") q.setIdentity.run("staff", "admin", "Staff", null, ctx.sid);
+      else if (body.role === "customer") q.setIdentity.run("sample-customer", "customer", "Sample customer", null, ctx.sid);
+      else throw new HttpError(400, "Unknown role.");
       return { role: body.role };
     }],
 
@@ -556,7 +557,7 @@ export function createApp({ db, staticDir, now = () => Date.now(), trustProxy = 
       const ext = extname(file);
       res.writeHead(200, {
         "Content-Type": CONTENT_TYPES[ext] ?? "application/octet-stream",
-        "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=3600",
+        "Cache-Control": [".html", ".css", ".js"].includes(ext) ? "no-cache" : "public, max-age=86400",
         ...SECURITY_HEADERS,
       });
       res.end(req.method === "HEAD" ? undefined : body);

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>About this demo | Tukang Hardware (demo)</title>
-  <meta name="description" content="Who built the Tukang Hardware demo store, how it works and where the photos come from.">
+  <title>About us | Tukang Hardware</title>
+  <meta name="description" content="Who runs Tukang Hardware, how the site works and where the photos come from.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/site.css">
   <script type="module" src="assets/layout.js"></script>
@@ -15,11 +15,12 @@
 
   <main id="main" class="wrap">
     <article class="prose">
-      <h1>About this demo</h1>
+      <p class="eyebrow">About</p>
+      <h1>About Tukang Hardware</h1>
       <p>Tukang Hardware is a student project: an online hardware shop built to practise front-end layout, cart logic, form handling and a simple admin tool. It is not a business. Nothing is for sale, nothing ships and no payment is taken.</p>
 
       <h2 id="business">Business details</h2>
-      <p>Malaysian e-commerce rules ask online sellers to show who they are. For this demo, the honest answers are:</p>
+      <p>Malaysian e-commerce rules ask online sellers to show who they are. For this project, they are:</p>
       <table>
         <tbody>
           <tr><th scope="row">Name</th><td>Tukang Hardware (fictional shop name)</td></tr>
@@ -31,12 +32,14 @@
         </tbody>
       </table>
 
-      <h2 id="demo">How the demo works</h2>
+      <h2 id="how-it-works">How the site works</h2>
       <ul>
-        <li>The site is plain HTML, CSS and JavaScript with no server. Your cart, accounts and orders are kept in your browser's local storage.</li>
+        <li>A small Node.js server with a SQLite database runs the shop: catalogue, cart, checkout, accounts and the admin tools are real API calls, and prices and stock are checked on the server.</li>
+        <li>Each browser gets its own private workspace with a fresh copy of the catalogue, linked by one session cookie. You never see other visitors' data and they never see yours.</li>
+        <li>A workspace is deleted 24 hours after its last visit, or straight away with "Delete my data now" on the account page.</li>
         <li>Checkout only offers cash on delivery, so the site never asks for card or bank details.</li>
-        <li>Placing an order reduces stock and adds the order to your account and to the admin view.</li>
-        <li>The admin view is open to anyone through the "Open the admin view" button on the <a href="account.html">account page</a>. Edits only affect your own browser.</li>
+        <li>Placing an order reduces stock and adds the order to your account and to the staff view.</li>
+        <li>The staff view is open to anyone through the "Open the staff view" button on the <a href="account.html">account page</a>. Edits only affect your own workspace.</li>
         <li>You can wipe everything from the account page with "Delete all data stored by this site".</li>
       </ul>
       <p>An earlier version of the project used Node.js, Express and MySQL with a Stripe test checkout. That code is kept in the <a href="https://github.com/AfifJZ/ShoppingSystemDemo" rel="noopener">repository</a> under <span class="code">OnlineShop_FInale/</span>.</p>
@@ -47,7 +50,7 @@
         <li>Banner: drill bit set on a workbench</li>
         <li>Products: claw hammer, adjustable wrench, ring spanner, pipe wrench, flat screwdriver, tape measure, utility knife, wood screws, stapler, paper punch</li>
       </ul>
-      <p>The logo and icons were drawn for this project as simple SVG shapes.</p>
+      <p>The logo was drawn for this project as simple SVG shapes. Interface icons come from <a href="https://lucide.dev" rel="noopener">Lucide</a> (ISC licence). Headings use <a href="https://github.com/jpt/barlow" rel="noopener">Barlow Condensed</a> by Jeremy Tribby (SIL Open Font License), served from this site.</p>
     </article>
   </main>
 

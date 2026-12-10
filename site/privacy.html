@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Privacy policy | Tukang Hardware (demo)</title>
+  <title>Privacy policy | Tukang Hardware</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/site.css">
   <script type="module" src="assets/layout.js"></script>
@@ -14,43 +14,49 @@
 
   <main id="main" class="wrap">
     <article class="prose">
+      <p class="eyebrow">Policy</p>
       <h1>Privacy policy</h1>
       <p class="updated">Last updated 11 December 2026</p>
 
       <h2>The short version</h2>
-      <p>Anything you type into this site stays in your own browser. We have no server, database, analytics or advertising, so we never receive your details.</p>
+      <p>What you type into this site is sent to its server and kept in a private workspace that only your browser can open. The workspace is deleted 24 hours after your last visit, or immediately if you ask. There are no analytics, adverts or third-party scripts.</p>
+
+      <h2>Who is responsible</h2>
+      <p>This site is run by the GitHub user AfifJZ as a portfolio project. It is not a registered business. Contact details are on the <a href="about.html#business">about page</a>.</p>
 
       <h2>What is stored, and why</h2>
       <table>
         <thead><tr><th scope="col">Data</th><th scope="col">When</th><th scope="col">Why</th></tr></thead>
         <tbody>
+          <tr><td>Session cookie (a random code)</td><td>On your first visit</td><td>To link your browser to your private workspace</td></tr>
           <tr><td>Cart contents (product and quantity)</td><td>When you add to cart</td><td>To keep your cart between pages</td></tr>
-          <tr><td>Name, email and a salted hash of your password</td><td>Only if you create an account</td><td>To sign you in. The password itself is never stored.</td></tr>
-          <tr><td>Name, phone number, delivery address, optional order note</td><td>When you place a demo order</td><td>To show the order back to you and in the admin view</td></tr>
-          <tr><td>Product edits</td><td>When you use the admin view</td><td>To show your changes to the catalogue</td></tr>
-          <tr><td>Storage notice dismissed</td><td>When you press "OK" on the notice</td><td>So the notice does not show again</td></tr>
+          <tr><td>Name, email and a salted scrypt hash of your password</td><td>Only if you create an account</td><td>To sign you in. The password itself is never stored.</td></tr>
+          <tr><td>Name, phone number, delivery address, optional order note</td><td>When you place an order</td><td>To show the order back to you and in your staff view</td></tr>
+          <tr><td>Catalogue and order status changes</td><td>When you use the staff view</td><td>To show your changes</td></tr>
         </tbody>
       </table>
-      <p>We ask only for what the checkout needs. Email is not needed to order. The address field is hidden when you choose self collection.</p>
+      <p>We ask only for what the checkout needs. Email is not needed to order. The address field is hidden when you choose self collection. Do not enter real personal details: made-up ones work the same.</p>
 
-      <h2>Where it is stored</h2>
-      <p>In your browser's local storage, on your device only. Other people using the same browser profile can see it. Nobody else can.</p>
+      <h2>Who can see it</h2>
+      <p>Only someone using your browser, because the workspace is opened by your session cookie. Other visitors, including anyone using the staff view, only see their own workspace. The person running the server can technically read the database, and does not look at or use it.</p>
 
       <h2>Sharing</h2>
-      <p>We do not share, sell or send your data anywhere. The site loads no third-party scripts, fonts, maps, videos or embeds. The only third parties involved are the hosting provider, which receives standard web request information (such as your IP address) to deliver the pages, and GitHub if you follow a link there.</p>
+      <p>We do not share, sell or send your data anywhere. The site loads no third-party scripts, fonts, maps, videos or embeds. The hosting provider processes standard request information, such as IP addresses, to deliver the pages and protect the server. The server also keeps short-lived, in-memory counters of requests per IP address to slow down abuse; these are not written to disk.</p>
 
       <h2>How long it is kept</h2>
-      <p>Until you delete it. Local storage does not expire on its own.</p>
+      <p>24 hours after your last visit, the whole workspace, including accounts and orders, is deleted automatically.</p>
+
+      <h2>Security</h2>
+      <p>The session cookie is HttpOnly and SameSite, passwords are hashed with scrypt and a per-user salt, the server checks prices, stock and every form field, and cross-site requests that change data are refused. Please do not reuse a password you use elsewhere.</p>
 
       <h2>Your choices</h2>
       <ul>
-        <li>Delete everything at once with "Delete all data stored by this site" on the <a href="account.html">account page</a>.</li>
-        <li>Or clear this site's data in your browser settings.</li>
-        <li>Use made-up details for demo orders if you prefer. The site works the same.</li>
+        <li>Delete your workspace at any time with "Delete my data now" on the <a href="account.html">account page</a>.</li>
+        <li>Or clear this site's cookies in your browser settings. The old workspace is then deleted after 24 hours.</li>
       </ul>
 
       <h2>Malaysian law</h2>
-      <p>A real version of this shop would process personal data on a server and would need to comply with the Personal Data Protection Act 2010 (as amended in 2024), including giving notice of purpose, keeping data secure, limiting retention and handling access and correction requests. This demo avoids collecting data on a server at all.</p>
+      <p>Personal data here is handled with the principles of the Personal Data Protection Act 2010 (as amended in 2024) in mind: it gives notice of purpose (this page), collects only what checkout needs, keeps data secure, deletes it after 24 hours, and lets you remove it yourself. This page is not legal advice.</p>
 
       <h2>Contact</h2>
       <p>Questions about this policy: <a href="https://github.com/AfifJZ/ShoppingSystemDemo/issues" rel="noopener">GitHub issues</a>. Please do not post personal data there, as issues are public.</p>

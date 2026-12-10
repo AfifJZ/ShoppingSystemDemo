@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Admin | Tukang Hardware (demo)</title>
+  <title>Staff | Tukang Hardware</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">
   <script type="module" src="assets/layout.js"></script>
 </head>
@@ -14,8 +15,9 @@
   <header data-site-header></header>
 
   <main id="main" class="wrap section">
-    <h1>Admin</h1>
-    <p class="muted">Changes here are saved in this browser only. <button type="button" class="btn btn-secondary btn-small" id="reset">Restore the original catalogue</button></p>
+    <p class="eyebrow">Staff</p>
+    <h1>Catalogue and orders</h1>
+    <p class="muted" style="display:flex;flex-wrap:wrap;gap:.75rem;align-items:center">Changes apply to your own session only. <button type="button" class="btn btn-secondary btn-small" id="reset">Restore the original catalogue</button></p>
 
     <div class="tabs" role="tablist" aria-label="Admin sections">
       <button type="button" role="tab" id="tab-products" aria-controls="products" aria-selected="true">Products</button>
@@ -26,7 +28,7 @@
       <div class="layout-2">
         <div>
           <div class="table-wrap">
-            <table class="data">
+            <table class="data stack">
               <caption class="visually-hidden">Products</caption>
               <thead><tr><th scope="col"><span class="visually-hidden">Image</span></th><th scope="col">Name</th><th scope="col" class="num">Price</th><th scope="col" class="num">Stock</th><th scope="col">Actions</th></tr></thead>
               <tbody id="product-rows"></tbody>
@@ -83,33 +85,37 @@
   <footer data-site-footer></footer>
 
   <script type="module">
-    import { getProducts, getProduct, saveProduct, deleteProduct, resetCatalogue, getOrders, setOrderStatus, slugify, CATEGORIES, formatPrice, formatDate } from "./assets/store.js";
-    import { escapeHtml, validateForm, setStatus, requireAdmin } from "./assets/layout.js";
+    import { api, CATEGORIES, PHOTOS, ORDER_STATUSES, formatPrice, formatDate } from "./assets/api.js";
+    import { escapeHtml, validateForm, setStatus, showServerError, requireAdmin } from "./assets/layout.js";
 
-    if (requireAdmin()) {
-      const PHOTOS = ["hammer", "wrenchadjustable", "wrench", "vaultpipe", "screwdriver", "measuretape", "boxcutter", "screws", "stapler", "perforator"];
-      const STATUSES = ["Received (demo)", "Packed", "Out for delivery", "Ready for collection", "Completed", "Cancelled"];
+    if (await requireAdmin()) {
       const form = document.getElementById("editor");
+      const listStatus = document.getElementById("list-status");
+      const editorStatus = document.getElementById("editor-status");
+      let products = [];
 
       form.category.innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
-      form.image.innerHTML = PHOTOS.map((p) => `<option value="img/${p}.jpg">${p}.jpg</option>`).join("");
+      form.image.innerHTML = PHOTOS.map((p) => `<option value="${p}">${p.replace("img/", "")}</option>`).join("");
 
-      function renderProducts() {
-        const rows = getProducts()
-          .map(
-            (p) => `<tr>
-              <td><img class="thumb" src="${escapeHtml(p.image)}" alt="" width="64" height="48"></td>
-              <td><a href="product.html?id=${encodeURIComponent(p.id)}">${escapeHtml(p.name)}</a></td>
-              <td class="num">${formatPrice(p.price)}</td>
-              <td class="num">${p.stock}</td>
-              <td><div class="row-actions">
-                <button type="button" class="btn btn-secondary btn-small" data-edit="${escapeHtml(p.id)}">Edit<span class="visually-hidden"> ${escapeHtml(p.name)}</span></button>
-                <button type="button" class="btn btn-danger btn-small" data-delete="${escapeHtml(p.id)}">Delete<span class="visually-hidden"> ${escapeHtml(p.name)}</span></button>
-              </div></td>
-            </tr>`,
-          )
-          .join("");
-        document.getElementById("product-rows").innerHTML = rows || `<tr><td colspan="5" class="empty">No products. Add one with the form.</td></tr>`;
+      async function loadProducts() {
+        try {
+          products = await api.products();
+          document.getElementById("product-rows").innerHTML =
+            products
+              .map((p) => `<tr>
+                <td class="a-img"><img class="thumb" src="${escapeHtml(p.image)}" alt="" width="64" height="48"></td>
+                <td class="a-name"><a href="product.html?id=${encodeURIComponent(p.id)}">${escapeHtml(p.name)}</a><br><span class="small muted code">${escapeHtml(p.sku)}</span></td>
+                <td class="num a-price">${formatPrice(p.price)}</td>
+                <td class="num a-stock">${p.stock}</td>
+                <td class="a-actions"><div class="row-actions">
+                  <button type="button" class="btn btn-secondary btn-small" data-edit="${escapeHtml(p.id)}">Edit<span class="visually-hidden"> ${escapeHtml(p.name)}</span></button>
+                  <button type="button" class="btn btn-danger btn-small" data-delete="${escapeHtml(p.id)}">Delete<span class="visually-hidden"> ${escapeHtml(p.name)}</span></button>
+                </div></td>
+              </tr>`)
+              .join("") || `<tr><td colspan="5" class="empty">No products. Add one with the form.</td></tr>`;
+        } catch (err) {
+          setStatus(listStatus, err.message);
+        }
       }
 
       function resetEditor() {
@@ -122,11 +128,12 @@
         form.querySelectorAll(".field-error").forEach((f) => f.remove());
       }
 
-      document.getElementById("product-rows").addEventListener("click", (e) => {
+      document.getElementById("product-rows").addEventListener("click", async (e) => {
         const edit = e.target.closest("[data-edit]");
         const del = e.target.closest("[data-delete]");
         if (edit) {
-          const p = getProduct(edit.dataset.edit);
+          const p = products.find((x) => x.id === edit.dataset.edit);
+          if (!p) return;
           resetEditor();
           form.pid.value = p.id;
           form.pname.value = p.name;
@@ -142,76 +149,94 @@
           form.pname.focus();
         }
         if (del) {
-          const p = getProduct(del.dataset.delete);
-          if (!confirm(`Delete "${p.name}" from the catalogue? You can bring it back with "Restore the original catalogue".`)) return;
-          deleteProduct(p.id);
-          renderProducts();
-          setStatus(document.getElementById("list-status"), `Deleted ${p.name}.`, true);
-          document.querySelector("#product-rows button, #editor input")?.focus();
+          const p = products.find((x) => x.id === del.dataset.delete);
+          if (!p || !confirm(`Delete "${p.name}" from the catalogue? You can bring it back with "Restore the original catalogue".`)) return;
+          try {
+            await api.deleteProduct(p.id);
+            await loadProducts();
+            setStatus(listStatus, `Deleted ${p.name}.`, true);
+            document.querySelector("#product-rows button, #editor input:not([type=hidden])")?.focus();
+          } catch (err) {
+            setStatus(listStatus, err.message);
+          }
         }
       });
 
-      document.getElementById("cancel").addEventListener("click", () => { resetEditor(); form.pname.focus(); });
+      document.getElementById("cancel").addEventListener("click", () => {
+        resetEditor();
+        form.pname.focus();
+      });
 
-      form.addEventListener("submit", (e) => {
+      form.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const status = document.getElementById("editor-status");
-        if (!validateForm(form)) return setStatus(status, "Check the highlighted fields.");
-        const existing = form.pid.value ? getProduct(form.pid.value) : null;
-        let id = existing?.id ?? (slugify(form.pname.value) || "product");
-        if (!existing) {
-          let n = 2;
-          const base = id;
-          while (getProduct(id)) id = `${base}-${n++}`;
-        }
-        saveProduct({
-          ...(existing ?? { specs: {} }),
-          id,
-          name: form.pname.value.trim(),
+        if (!validateForm(form)) return setStatus(editorStatus, "Check the highlighted fields.");
+        const data = {
+          name: form.pname.value,
           category: form.category.value,
-          price: Math.round(Number(form.price.value) * 100) / 100,
-          stock: Number.parseInt(form.stock.value, 10),
-          description: form.description.value.trim(),
+          price: form.price.value,
+          stock: form.stock.value,
+          description: form.description.value,
           image: form.image.value,
-          imageAlt: form.imageAlt.value.trim(),
-        });
-        renderProducts();
-        setStatus(status, existing ? "Changes saved." : "Product added.", true);
-        resetEditor();
+          imageAlt: form.imageAlt.value,
+        };
+        const editing = form.pid.value;
+        try {
+          if (editing) await api.updateProduct(editing, data);
+          else await api.createProduct(data);
+          await loadProducts();
+          resetEditor();
+          setStatus(editorStatus, editing ? "Changes saved." : "Product added.", true);
+        } catch (err) {
+          const map = { name: "pname" };
+          showServerError(form, editorStatus, { ...err, message: err.message, field: map[err.field] ?? err.field });
+        }
       });
 
-      document.getElementById("reset").addEventListener("click", () => {
+      document.getElementById("reset").addEventListener("click", async () => {
         if (!confirm("Replace the catalogue with the original ten products? Your product edits will be lost. Orders are kept.")) return;
-        resetCatalogue();
-        renderProducts();
-        resetEditor();
-        setStatus(document.getElementById("list-status"), "Original catalogue restored.", true);
+        try {
+          await api.resetCatalogue();
+          await loadProducts();
+          resetEditor();
+          setStatus(listStatus, "Original catalogue restored.", true);
+        } catch (err) {
+          setStatus(listStatus, err.message);
+        }
       });
 
-      function renderOrders() {
-        const orders = getOrders();
-        document.getElementById("order-list").innerHTML = orders.length
-          ? orders
-              .map(
-                (o) => `<article class="panel order">
-                  <header><strong class="code">${escapeHtml(o.id)}</strong><span class="muted">${formatDate(o.createdAt)}</span></header>
-                  <p>${o.lines.map((l) => `${escapeHtml(l.name)} x ${l.qty}`).join(", ")}</p>
-                  <p><strong>${formatPrice(o.total)}</strong> &middot; ${escapeHtml(o.contact.name)} &middot; ${o.delivery === "door" ? "Door delivery" : "Self collection"}</p>
-                  <div class="field" style="max-width:260px;margin:0">
-                    <label for="st-${escapeHtml(o.id)}">Status</label>
-                    <select id="st-${escapeHtml(o.id)}" data-order="${escapeHtml(o.id)}">
-                      ${STATUSES.map((s) => `<option${s === o.status ? " selected" : ""}>${s}</option>`).join("")}
-                    </select>
-                  </div>
-                </article>`,
-              )
-              .join("")
-          : `<p class="empty">No orders yet. Place one from the shop to see it here.</p>`;
+      async function loadOrders() {
+        const list = document.getElementById("order-list");
+        try {
+          const orders = await api.orders(true);
+          list.innerHTML = orders.length
+            ? orders.map((o) => `<article class="panel order">
+                <header><strong class="code">${escapeHtml(o.id)}</strong><span class="muted">${formatDate(o.createdAt)}</span></header>
+                <p>${o.lines.map((l) => `${escapeHtml(l.name)} x ${l.qty}`).join(", ")}</p>
+                <p><strong>${formatPrice(o.total)}</strong> &middot; ${escapeHtml(o.contact.name)} &middot; ${o.delivery === "door" ? "Door delivery" : "Self collection"}</p>
+                <div class="field" style="max-width:260px;margin:0">
+                  <label for="st-${escapeHtml(o.id)}">Status</label>
+                  <select id="st-${escapeHtml(o.id)}" data-order="${escapeHtml(o.id)}">
+                    ${ORDER_STATUSES.map((s) => `<option${s === o.status ? " selected" : ""}>${s}</option>`).join("")}
+                  </select>
+                </div>
+                <p class="status" role="status" data-order-status="${escapeHtml(o.id)}"></p>
+              </article>`).join("")
+            : `<p class="empty">No orders yet. Place one from the shop to see it here.</p>`;
+        } catch (err) {
+          list.innerHTML = `<p class="empty">${escapeHtml(err.message)}</p>`;
+        }
       }
 
-      document.getElementById("order-list").addEventListener("change", (e) => {
+      document.getElementById("order-list").addEventListener("change", async (e) => {
         const sel = e.target.closest("[data-order]");
-        if (sel) setOrderStatus(sel.dataset.order, sel.value);
+        if (!sel) return;
+        const status = document.querySelector(`[data-order-status="${CSS.escape(sel.dataset.order)}"]`);
+        try {
+          await api.setOrderStatus(sel.dataset.order, sel.value);
+          setStatus(status, "Status saved.", true);
+        } catch (err) {
+          setStatus(status, err.message);
+        }
       });
 
       const tabs = [...document.querySelectorAll('[role="tab"]')];
@@ -222,7 +247,7 @@
           t.tabIndex = on ? 0 : -1;
           document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
         });
-        if (tab.id === "tab-orders") renderOrders();
+        if (tab.id === "tab-orders") loadOrders();
         tab.focus();
       }
       tabs.forEach((t, i) => {
@@ -235,7 +260,7 @@
         });
       });
 
-      renderProducts();
+      loadProducts();
     }
   </script>
 </body>

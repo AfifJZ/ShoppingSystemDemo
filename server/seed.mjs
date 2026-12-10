@@ -1,4 +1,4 @@
-// Starting catalogue copied into every new demo workspace. Prices are in sen.
+// Starting catalogue copied into every new workspace. Prices are in sen.
 
 export const SEED_PRODUCTS = [
   {

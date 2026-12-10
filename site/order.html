@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Order confirmation | Tukang Hardware (demo)</title>
+  <title>Order confirmation | Tukang Hardware</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">
   <script type="module" src="assets/layout.js"></script>
 </head>
@@ -13,24 +14,23 @@
   <header data-site-header></header>
 
   <main id="main" class="wrap section">
-    <div id="order"></div>
+    <div id="steps"></div>
+    <div id="order"><p class="empty">Loading order.</p></div>
   </main>
 
   <footer data-site-footer></footer>
 
   <script type="module">
-    import { getOrder, formatPrice, formatDate } from "./assets/store.js";
-    import { escapeHtml } from "./assets/layout.js";
+    import { api, formatPrice, formatDate } from "./assets/api.js";
+    import { escapeHtml, steps } from "./assets/layout.js";
 
-    const order = getOrder(new URLSearchParams(location.search).get("id"));
+    document.getElementById("steps").innerHTML = steps("done");
     const root = document.getElementById("order");
-
-    if (!order) {
-      root.innerHTML = `<h1>Order not found</h1><p>Orders are kept in the browser that placed them. <a href="account.html">See your orders</a>.</p>`;
-    } else {
+    try {
+      const order = await api.order(new URLSearchParams(location.search).get("id") ?? "");
       root.innerHTML = `
-        <h1>Demo order placed</h1>
-        <p>Order <span class="code">${escapeHtml(order.id)}</span>, ${formatDate(order.createdAt)}. Nothing will be delivered and no money is owed: this is a portfolio demo.</p>
+        <h1>Order received</h1>
+        <p>Order <span class="code">${escapeHtml(order.id)}</span>, ${formatDate(order.createdAt)}. Status: <strong>${escapeHtml(order.status)}</strong>. You can follow it from your account.</p>
         <div class="layout-2">
           <div class="table-wrap">
             <table class="data">
@@ -50,7 +50,11 @@
             <p><strong>Payment:</strong> cash on delivery</p>
           </aside>
         </div>
-        <p style="margin-top:1.5rem"><a class="btn" href="shop.html">Keep browsing</a> <a class="btn btn-secondary" href="account.html">Your orders</a></p>`;
+        <p style="margin-top:1.5rem;display:flex;gap:.75rem;flex-wrap:wrap"><a class="btn" href="shop.html">Keep browsing</a><a class="btn btn-secondary" href="account.html">Your orders</a></p>`;
+    } catch (err) {
+      root.innerHTML = err.status === 404
+        ? `<h1>Order not found</h1><p>Orders can be opened from the browser that placed them, for 24 hours after the last visit. <a href="account.html">See your orders</a>.</p>`
+        : `<p class="empty">${escapeHtml(err.message)}</p>`;
     }
   </script>
 </body>

@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tukang Hardware (demo store)</title>
-  <meta name="description" content="Student portfolio demo of a small Malaysian hardware shop: product catalogue, cart, checkout and an admin view. No real orders or payments.">
+  <title>Tukang Hardware | Hand tools and fixings</title>
+  <meta name="description" content="Hand tools, measuring tools, fixings and workshop supplies, priced in ringgit. Delivery in Peninsular Malaysia or self collection.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">
   <script type="module" src="assets/layout.js"></script>
 </head>
@@ -14,30 +15,38 @@
   <header data-site-header></header>
 
   <main id="main">
-    <section class="hero">
+    <section class="hero" aria-labelledby="hero-title">
       <div class="wrap">
-        <div>
-          <h1>Hand tools and fixings, priced in ringgit.</h1>
-          <p class="lead">A ten-product hardware shop built as a student project. Browse, add to cart and check out. Orders are saved in your browser, so you can see the whole flow without spending anything.</p>
-          <div class="hero-actions">
-            <a class="btn" href="shop.html">Browse products</a>
-            <a class="btn btn-secondary" href="account.html">Try the admin view</a>
+        <div class="hero-grid">
+          <div>
+            <p class="eyebrow">Tukang Hardware / Tools and fixings</p>
+            <h1 id="hero-title">Hand tools and fixings, priced in <span class="hl">ringgit</span>.</h1>
+            <p class="lead">Hammers, spanners, tape measures and fixings for home repairs and site work. Order online, then pay cash on delivery or pick it up yourself.</p>
+            <div class="hero-actions">
+              <a class="btn" href="shop.html">Browse products <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+              <a class="btn btn-light" href="#cats-title">Shop by category</a>
+            </div>
           </div>
-          <ul class="facts">
-            <li>Delivery RM8 flat, free on orders from RM150 (demo pricing)</li>
-            <li>Self collection option at checkout</li>
-            <li>Cash on delivery only; card payment is switched off in this demo</li>
-          </ul>
+          <figure class="figure">
+            <img src="img/hero.jpg" alt="Set of drill bits in a holder on a workbench, with a person writing notes in the background" width="1000" height="562">
+            <figcaption>Fig. 1 / Drill bits, 3 to 10 mm</figcaption>
+          </figure>
         </div>
-        <img src="img/hero.jpg" alt="Set of drill bits in a holder on a workbench, with a person writing notes in the background" width="1000" height="562">
+        <ul class="spec-strip">
+          <li><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg><div><b>Delivery</b><span>RM8 flat, free on orders from RM150</span></div></li>
+          <li><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg><div><b>Collection</b><span>Self collection option at checkout</span></div></li>
+          <li><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg><div><b>Payment</b><span>Cash on delivery, or pay when you collect.</span></div></li>
+        </ul>
       </div>
     </section>
 
     <section class="section" aria-labelledby="cats-title">
       <div class="wrap">
         <div class="section-head">
+          <span class="num" aria-hidden="true">01</span>
           <h2 id="cats-title">Shop by category</h2>
         </div>
+        <div class="ruler" aria-hidden="true"></div>
         <div class="cats" id="cats"></div>
       </div>
     </section>
@@ -45,9 +54,11 @@
     <section class="section" aria-labelledby="new-title">
       <div class="wrap">
         <div class="section-head">
+          <span class="num" aria-hidden="true">02</span>
           <h2 id="new-title">In stock now</h2>
-          <a href="shop.html">See all products</a>
+          <a class="more" href="shop.html">See all products</a>
         </div>
+        <div class="ruler" aria-hidden="true"></div>
         <div class="grid" id="featured"></div>
       </div>
     </section>
@@ -56,29 +67,36 @@
   <footer data-site-footer></footer>
 
   <script type="module">
-    import { getProducts, CATEGORIES } from "./assets/store.js";
+    import { api, CATEGORIES } from "./assets/api.js";
     import { productCard, escapeHtml } from "./assets/layout.js";
 
-    const products = getProducts();
     const covers = { hand: "img/hammer.jpg", measure: "img/measuretape.jpg", fasteners: "img/screws.jpg", office: "img/stapler.jpg" };
+    const cats = document.getElementById("cats");
+    const featured = document.getElementById("featured");
 
-    document.getElementById("cats").innerHTML = Object.entries(CATEGORIES)
-      .map(([key, label]) => {
-        const count = products.filter((p) => p.category === key).length;
-        return `<a class="cat" href="shop.html?category=${key}">
-          <img src="${covers[key]}" alt="" width="400" height="300" loading="lazy">
-          <span>${escapeHtml(label)} <small>${count} item${count === 1 ? "" : "s"}</small></span>
-        </a>`;
-      })
-      .join("");
-
-    // One in-stock product from each category, so the row shows the range.
-    const inStock = Object.keys(CATEGORIES)
-      .map((key) => products.find((p) => p.category === key && p.stock > 0))
-      .filter(Boolean);
-    document.getElementById("featured").innerHTML = inStock.length
-      ? inStock.map(productCard).join("")
-      : `<p class="empty">Nothing in stock right now.</p>`;
+    try {
+      const products = await api.products();
+      cats.innerHTML = Object.entries(CATEGORIES)
+        .map(([key, label], i) => {
+          const count = products.filter((p) => p.category === key).length;
+          return `<a class="cat" href="shop.html?category=${key}">
+            <img src="${covers[key]}" alt="" width="400" height="300" loading="lazy">
+            <span class="cat-body">
+              <span class="tag">CAT-0${i + 1}</span>
+              <span class="name">${escapeHtml(label)}</span>
+              <span class="count">${count} item${count === 1 ? "" : "s"}</span>
+            </span>
+          </a>`;
+        })
+        .join("");
+      // One in-stock product from each category, so the row shows the range.
+      const inStock = Object.keys(CATEGORIES)
+        .map((key) => products.find((p) => p.category === key && p.stock > 0))
+        .filter(Boolean);
+      featured.innerHTML = inStock.length ? inStock.map(productCard).join("") : `<p class="empty">Nothing in stock right now.</p>`;
+    } catch (err) {
+      featured.innerHTML = `<p class="empty">${escapeHtml(err.message)}</p>`;
+    }
   </script>
 </body>
 </html>

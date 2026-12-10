@@ -47,7 +47,7 @@ test("new visitor gets a seeded workspace and an HttpOnly cookie", async () => {
 test("workspaces are isolated between browsers", async () => {
   const a = client();
   const b = client();
-  await a("POST", "/api/auth/demo", { role: "admin" });
+  await a("POST", "/api/auth/quick", { role: "admin" });
   const del = await a("DELETE", "/api/products/claw-hammer-16oz");
   assert.equal(del.status, 200);
   assert.equal((await a("GET", "/api/products")).json.products.length, 9);
@@ -102,7 +102,7 @@ test("checkout validates input, recomputes totals, takes stock and clears the ca
 test("order fails when stock dropped below the cart quantity", async () => {
   const c = client();
   await c("POST", "/api/cart/items", { productId: "desk-stapler", qty: 5 });
-  await c("POST", "/api/auth/demo", { role: "admin" });
+  await c("POST", "/api/auth/quick", { role: "admin" });
   const p = (await c("GET", "/api/products/desk-stapler")).json.product;
   await c("PUT", "/api/products/desk-stapler", { ...p, stock: 2 });
   const r = await c("POST", "/api/orders", checkout);
@@ -113,13 +113,13 @@ test("order fails when stock dropped below the cart quantity", async () => {
 test("admin endpoints need the admin role", async () => {
   const c = client();
   assert.equal((await c("DELETE", "/api/products/desk-stapler")).status, 403);
-  await c("POST", "/api/auth/demo", { role: "customer" });
+  await c("POST", "/api/auth/quick", { role: "customer" });
   assert.equal((await c("POST", "/api/admin/reset-catalogue", {})).status, 403);
 });
 
 test("admin can add, edit, reset and update order status", async () => {
   const c = client();
-  await c("POST", "/api/auth/demo", { role: "admin" });
+  await c("POST", "/api/auth/quick", { role: "admin" });
   const bad = await c("POST", "/api/products", { name: "X", category: "hand", price: 5, stock: 1, description: "d", image: "../secret", imageAlt: "a" });
   assert.equal(bad.json.field, "image");
   const add = await c("POST", "/api/products", { name: "<b>Spirit level</b>", category: "measure", price: "24.5", stock: "7", description: "60 cm", image: "img/hammer.jpg", imageAlt: "Level" });
@@ -196,4 +196,18 @@ test("static files are served with security headers and no path traversal", asyn
   assert.ok([403, 404].includes(trav.status));
   const missing = await c("GET", "/nope.html");
   assert.equal(missing.status, 404);
+});
+
+test("an order can only be opened by the account that placed it, or staff", async () => {
+  const c = client();
+  await c("POST", "/api/auth/register", { name: "Owner", email: "owner@example.test", password: "owner-pass-1", agree: true });
+  await c("POST", "/api/cart/items", { productId: "desk-stapler", qty: 1 });
+  const order = (await c("POST", "/api/orders", checkout)).json.order;
+  assert.equal((await c("GET", `/api/orders/${order.id}`)).status, 200);
+  await c("POST", "/api/auth/logout", {});
+  assert.equal((await c("GET", `/api/orders/${order.id}`)).status, 404);
+  await c("POST", "/api/auth/quick", { role: "customer" });
+  assert.equal((await c("GET", `/api/orders/${order.id}`)).status, 404);
+  await c("POST", "/api/auth/quick", { role: "admin" });
+  assert.equal((await c("GET", `/api/orders/${order.id}`)).status, 200);
 });

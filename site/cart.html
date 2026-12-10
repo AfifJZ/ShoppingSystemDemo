@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cart | Tukang Hardware (demo)</title>
+  <title>Cart | Tukang Hardware</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">
   <script type="module" src="assets/layout.js"></script>
 </head>
@@ -13,45 +14,43 @@
   <header data-site-header></header>
 
   <main id="main" class="wrap section">
+    <div id="steps"></div>
     <h1>Your cart</h1>
-    <div id="cart"></div>
+    <div id="cart"><p class="empty">Loading your cart.</p></div>
   </main>
 
   <footer data-site-footer></footer>
 
   <script type="module">
-    import { cartSummary, setCartQty, BUSINESS, formatPrice } from "./assets/store.js";
-    import { escapeHtml } from "./assets/layout.js";
+    import { api, BUSINESS, formatPrice } from "./assets/api.js";
+    import { escapeHtml, steps } from "./assets/layout.js";
 
+    document.getElementById("steps").innerHTML = steps("cart");
     const root = document.getElementById("cart");
 
-    function render(focusId) {
-      const { lines, subtotal, deliveryFee, total } = cartSummary("door");
+    function render(cart, focusId) {
+      const { lines, subtotal, deliveryFee, total } = cart;
       if (lines.length === 0) {
         root.innerHTML = `<div class="panel empty"><p>Your cart is empty.</p><a class="btn" href="shop.html">Browse products</a></div>`;
         return;
       }
-      const toFree = BUSINESS.freeDeliveryFrom - subtotal;
+      const toFree = Math.round((BUSINESS.freeDeliveryFrom - subtotal) * 100) / 100;
       root.innerHTML = `
         <div class="layout-2">
           <div class="table-wrap">
-            <table class="data">
+            <table class="data stack">
               <caption class="visually-hidden">Items in your cart</caption>
               <thead><tr><th scope="col"><span class="visually-hidden">Image</span></th><th scope="col">Product</th><th scope="col">Quantity</th><th scope="col" class="num">Price</th><th scope="col" class="num">Subtotal</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
               <tbody>
-                ${lines
-                  .map(
-                    (l) => `<tr>
-                      <td><img class="thumb" src="${escapeHtml(l.product.image)}" alt="" width="64" height="48"></td>
-                      <td><a href="product.html?id=${encodeURIComponent(l.id)}">${escapeHtml(l.product.name)}</a></td>
-                      <td><label class="visually-hidden" for="qty-${l.id}">Quantity of ${escapeHtml(l.product.name)}</label>
-                        <input class="qty" type="number" id="qty-${l.id}" data-id="${l.id}" min="1" max="${l.product.stock}" value="${l.qty}" inputmode="numeric"></td>
-                      <td class="num">${formatPrice(l.product.price)}</td>
-                      <td class="num">${formatPrice(l.product.price * l.qty)}</td>
-                      <td><button type="button" class="btn btn-secondary btn-small" data-remove="${l.id}">Remove<span class="visually-hidden"> ${escapeHtml(l.product.name)}</span></button></td>
-                    </tr>`,
-                  )
-                  .join("")}
+                ${lines.map((l) => `<tr>
+                  <td class="c-img"><img class="thumb" src="${escapeHtml(l.product.image)}" alt="" width="64" height="48"></td>
+                  <td class="c-name"><a href="product.html?id=${encodeURIComponent(l.id)}">${escapeHtml(l.product.name)}</a></td>
+                  <td class="c-qty"><label class="visually-hidden" for="qty-${escapeHtml(l.id)}">Quantity of ${escapeHtml(l.product.name)}</label>
+                    <input class="qty" type="number" id="qty-${escapeHtml(l.id)}" data-id="${escapeHtml(l.id)}" min="1" max="${Math.min(99, l.product.stock)}" value="${l.qty}" inputmode="numeric"></td>
+                  <td class="num c-price">${formatPrice(l.product.price)}</td>
+                  <td class="num c-sub">${formatPrice(l.product.price * l.qty)}</td>
+                  <td class="c-remove"><button type="button" class="btn btn-secondary btn-small" data-remove="${escapeHtml(l.id)}">Remove<span class="visually-hidden"> ${escapeHtml(l.product.name)}</span></button></td>
+                </tr>`).join("")}
               </tbody>
             </table>
           </div>
@@ -65,26 +64,35 @@
             <p class="small muted">${toFree > 0 ? `Add ${formatPrice(toFree)} more for free delivery. ` : ""}Choose self collection at checkout to skip the delivery fee.</p>
             <a class="btn" href="checkout.html" style="width:100%">Go to checkout</a>
           </aside>
-        </div>`;
+        </div>
+        <p class="status" id="cart-status" role="status"></p>`;
       if (focusId) document.getElementById(`qty-${focusId}`)?.focus();
+    }
+
+    async function run(task, focusId) {
+      try {
+        render(await task(), focusId);
+      } catch (err) {
+        const status = document.getElementById("cart-status");
+        if (status) status.textContent = err.message;
+        else root.innerHTML = `<p class="empty">${escapeHtml(err.message)}</p>`;
+      }
     }
 
     root.addEventListener("change", (e) => {
       const input = e.target.closest("input[data-id]");
       if (!input) return;
       const qty = Number.parseInt(input.value, 10);
-      setCartQty(input.dataset.id, Number.isInteger(qty) && qty > 0 ? qty : 1);
-      render(input.dataset.id);
+      run(() => api.setCartQty(input.dataset.id, Number.isInteger(qty) && qty > 0 ? Math.min(qty, 99) : 1), input.dataset.id);
     });
-    root.addEventListener("click", (e) => {
+    root.addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-remove]");
       if (!btn) return;
-      setCartQty(btn.dataset.remove, 0);
-      render();
+      await run(() => api.removeFromCart(btn.dataset.remove));
       root.querySelector("input[data-id], .btn")?.focus();
     });
 
-    render();
+    run(() => api.cart());
   </script>
 </body>
 </html>

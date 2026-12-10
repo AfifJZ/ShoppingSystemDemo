@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Checkout | Tukang Hardware (demo)</title>
+  <title>Checkout | Tukang Hardware</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">
   <script type="module" src="assets/layout.js"></script>
 </head>
@@ -13,10 +14,11 @@
   <header data-site-header></header>
 
   <main id="main" class="wrap section">
+    <div id="steps"></div>
     <h1>Checkout</h1>
-    <p class="notice">This is a demo. Your details stay in this browser and no order is sent anywhere. Use made-up details if you prefer.</p>
+    <p class="notice">Orders placed on this site are not fulfilled or charged. Your details are deleted 24 hours after your last visit.</p>
 
-    <div class="layout-2" style="margin-top:1.5rem">
+    <div class="layout-2" style="margin-top:1.5rem" id="checkout-layout">
       <form id="checkout" novalidate>
         <fieldset>
           <legend>Delivery method</legend>
@@ -52,7 +54,7 @@
           <label class="radio-card"><input type="radio" name="payment" value="cod" checked>
             <span><strong>Cash on delivery</strong><br><span class="hint">Pay when the order arrives or is collected.</span></span></label>
           <label class="radio-card"><input type="radio" name="payment" value="card" disabled>
-            <span><strong>Card or online banking</strong><br><span class="hint">Not available in this demo. No payment details are ever asked for.</span></span></label>
+            <span><strong>Card or online banking</strong><br><span class="hint">Currently unavailable. Card details are never collected on this site.</span></span></label>
         </fieldset>
 
         <div class="field">
@@ -60,13 +62,13 @@
             <span>I have read the <a href="terms.html" target="_blank">terms and conditions</a> (opens in a new tab) and understand how my details are used, as set out in the <a href="privacy.html" target="_blank">privacy policy</a> (opens in a new tab).</span></label>
         </div>
 
-        <button class="btn" type="submit">Place demo order</button>
+        <button class="btn" type="submit">Place order</button>
         <p class="status" id="status" role="alert"></p>
       </form>
 
       <aside class="panel summary" aria-labelledby="sum-title">
         <h2 id="sum-title">Order summary</h2>
-        <div id="summary"></div>
+        <div id="summary"><p class="muted">Loading.</p></div>
       </aside>
     </div>
   </main>
@@ -74,37 +76,42 @@
   <footer data-site-footer></footer>
 
   <script type="module">
-    import { cartSummary, placeOrder, getSession, BUSINESS, formatPrice } from "./assets/store.js";
-    import { escapeHtml, validateForm, setStatus } from "./assets/layout.js";
+    import { api, BUSINESS, formatPrice } from "./assets/api.js";
+    import { escapeHtml, validateForm, setStatus, showServerError, steps, getSession } from "./assets/layout.js";
 
+    document.getElementById("steps").innerHTML = steps("details");
     const form = document.getElementById("checkout");
     const addressField = document.getElementById("address-field");
+    const status = document.getElementById("status");
     document.getElementById("door-hint").textContent =
       `${formatPrice(BUSINESS.deliveryFee)}, free on orders from ${formatPrice(BUSINESS.freeDeliveryFrom)}. Peninsular Malaysia only.`;
 
-    const session = getSession();
-    if (session?.role === "customer" && session.name && !session.userId.startsWith("demo")) form.name.value = session.name;
+    getSession().then((s) => {
+      if (s.signedIn && s.name && !form.name.value && s.role === "customer" && s.email) form.name.value = s.name;
+    });
 
-    function delivery() {
-      return form.delivery.value;
-    }
+    const delivery = () => form.delivery.value;
 
-    function renderSummary() {
-      const s = cartSummary(delivery());
-      if (s.lines.length === 0) {
-        document.querySelector(".layout-2").innerHTML = `<div class="panel empty"><p>Your cart is empty, so there is nothing to check out.</p><a class="btn" href="shop.html">Browse products</a></div>`;
-        return;
+    async function renderSummary() {
+      try {
+        const s = await api.cart(delivery());
+        if (s.lines.length === 0) {
+          document.getElementById("checkout-layout").innerHTML = `<div class="panel empty"><p>Your cart is empty, so there is nothing to check out.</p><a class="btn" href="shop.html">Browse products</a></div>`;
+          return;
+        }
+        document.getElementById("summary").innerHTML = `
+          <ul style="list-style:none;padding:0;margin:0 0 1rem">
+            ${s.lines.map((l) => `<li style="display:flex;justify-content:space-between;gap:1rem;padding:.3rem 0"><span>${escapeHtml(l.product.name)} x ${l.qty}</span><span>${formatPrice(l.product.price * l.qty)}</span></li>`).join("")}
+          </ul>
+          <dl>
+            <dt>Items</dt><dd>${formatPrice(s.subtotal)}</dd>
+            <dt>Delivery</dt><dd>${s.deliveryFee === 0 ? "Free" : formatPrice(s.deliveryFee)}</dd>
+            <dt class="total">Total</dt><dd class="total">${formatPrice(s.total)}</dd>
+          </dl>
+          <a href="cart.html" class="small">Change cart</a>`;
+      } catch (err) {
+        document.getElementById("summary").innerHTML = `<p>${escapeHtml(err.message)}</p>`;
       }
-      document.getElementById("summary").innerHTML = `
-        <ul style="list-style:none;padding:0;margin:0 0 1rem">
-          ${s.lines.map((l) => `<li style="display:flex;justify-content:space-between;gap:1rem;padding:.3rem 0"><span>${escapeHtml(l.product.name)} x ${l.qty}</span><span>${formatPrice(l.product.price * l.qty)}</span></li>`).join("")}
-        </ul>
-        <dl>
-          <dt>Items</dt><dd>${formatPrice(s.subtotal)}</dd>
-          <dt>Delivery</dt><dd>${s.deliveryFee === 0 ? "Free" : formatPrice(s.deliveryFee)}</dd>
-          <dt class="total">Total</dt><dd class="total">${formatPrice(s.total)}</dd>
-        </dl>
-        <a href="cart.html" class="small">Change cart</a>`;
     }
 
     function toggleAddress() {
@@ -121,27 +128,27 @@
       }
     });
 
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const status = document.getElementById("status");
-      if (!validateForm(form)) {
-        setStatus(status, "Check the highlighted fields.");
-        return;
-      }
+      if (!validateForm(form)) return setStatus(status, "Check the highlighted fields.");
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      setStatus(status, "");
       try {
-        const order = placeOrder({
-          contact: {
-            name: form.name.value.trim(),
-            phone: form.phone.value.trim(),
-            address: delivery() === "door" ? form.address.value.trim() : "",
-            note: form.note.value.trim(),
-          },
+        const order = await api.placeOrder({
+          name: form.name.value,
+          phone: form.phone.value,
+          address: delivery() === "door" ? form.address.value : "",
+          note: form.note.value,
           delivery: delivery(),
           payment: "cod",
+          agree: form.agree.checked,
         });
         location.href = `order.html?id=${encodeURIComponent(order.id)}`;
       } catch (err) {
-        setStatus(status, err.message);
+        button.disabled = false;
+        showServerError(form, status, err);
+        if (err.status === 409) renderSummary();
       }
     });
 

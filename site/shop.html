@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shop | Tukang Hardware (demo)</title>
-  <meta name="description" content="All products in the Tukang Hardware demo store.">
+  <title>Shop | Tukang Hardware</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">
   <script type="module" src="assets/layout.js"></script>
 </head>
@@ -14,12 +14,14 @@
   <header data-site-header></header>
 
   <main id="main" class="wrap section">
+    <p class="eyebrow">Catalogue</p>
     <h1>All products</h1>
+    <div class="ruler" aria-hidden="true" style="margin-bottom:1.5rem"></div>
 
     <form class="toolbar" id="filters" role="search" aria-label="Filter products">
       <div class="field">
         <label for="q">Search</label>
-        <input type="search" id="q" name="q" placeholder="For example: wrench">
+        <input type="search" id="q" name="q" placeholder="For example: wrench or TH-104" maxlength="80">
       </div>
       <div class="field">
         <label for="category">Category</label>
@@ -42,10 +44,12 @@
   <footer data-site-footer></footer>
 
   <script type="module">
-    import { getProducts, CATEGORIES } from "./assets/store.js";
-    import { productCard } from "./assets/layout.js";
+    import { api, CATEGORIES } from "./assets/api.js";
+    import { productCard, escapeHtml } from "./assets/layout.js";
 
     const form = document.getElementById("filters");
+    const grid = document.getElementById("grid");
+    const count = document.getElementById("result-count");
     const params = new URLSearchParams(location.search);
 
     form.category.innerHTML =
@@ -53,35 +57,36 @@
       Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
     form.q.value = params.get("q") ?? "";
     form.category.value = CATEGORIES[params.get("category")] ? params.get("category") : "";
-    form.sort.value = params.get("sort") ?? "name";
+    form.sort.value = ["name", "price-asc", "price-desc"].includes(params.get("sort")) ? params.get("sort") : "name";
 
-    function render() {
-      const q = form.q.value.trim().toLowerCase();
-      const cat = form.category.value;
-      const sorters = {
-        name: (a, b) => a.name.localeCompare(b.name),
-        "price-asc": (a, b) => a.price - b.price,
-        "price-desc": (a, b) => b.price - a.price,
-      };
-      const list = getProducts()
-        .filter((p) => !cat || p.category === cat)
-        .filter((p) => !q || `${p.name} ${p.description}`.toLowerCase().includes(q))
-        .sort(sorters[form.sort.value] ?? sorters.name);
-
-      document.getElementById("grid").innerHTML = list.length
-        ? list.map(productCard).join("")
-        : `<p class="empty">No products match. Try another word or clear the category.</p>`;
-      document.getElementById("result-count").textContent = `${list.length} product${list.length === 1 ? "" : "s"}`;
-
-      const next = new URLSearchParams();
-      if (q) next.set("q", form.q.value.trim());
-      if (cat) next.set("category", cat);
-      if (form.sort.value !== "name") next.set("sort", form.sort.value);
-      history.replaceState(null, "", next.size ? `?${next}` : location.pathname);
+    let seq = 0;
+    async function render() {
+      const mine = ++seq;
+      const query = { sort: form.sort.value };
+      if (form.q.value.trim()) query.q = form.q.value.trim();
+      if (form.category.value) query.category = form.category.value;
+      history.replaceState(null, "", `?${new URLSearchParams({ ...query, sort: query.sort === "name" ? "" : query.sort })}`.replace(/[?&]sort=(?=&|$)/, "").replace(/\?$/, "") || location.pathname);
+      try {
+        const list = await api.products(query);
+        if (mine !== seq) return;
+        grid.innerHTML = list.length
+          ? list.map(productCard).join("")
+          : `<p class="empty">No products match. Try another word or clear the category.</p>`;
+        count.textContent = `${list.length} product${list.length === 1 ? "" : "s"}`;
+      } catch (err) {
+        grid.innerHTML = `<p class="empty">${escapeHtml(err.message)}</p>`;
+      }
     }
 
-    form.addEventListener("input", render);
-    form.addEventListener("submit", (e) => { e.preventDefault(); render(); });
+    let timer;
+    form.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(render, 200);
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      render();
+    });
     render();
   </script>
 </body>
