@@ -156,7 +156,7 @@ p { margin: 0 0 1em; }
   .site-search { order: 3; flex-basis: 100%; max-width: none; margin: 0 0 .75rem; }
 }
 @media (max-width: 720px) {
-  .site-header { position: relative; }
+  .site-header > .wrap { position: relative; }
   .site-header .menu-btn { display: inline-flex; }
   .nav {
     display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 50;
@@ -281,6 +281,8 @@ p { margin: 0 0 1em; }
 .stock-out { color: var(--ink-2); }
 .card-add { position: relative; z-index: 1; }   /* sits above the card's stretched link */
 body.role-staff .card-add { display: none; }
+body:not(.role-known) .card-add, body:not(.role-known) .cart-link { visibility: hidden; }
+.card-add[aria-disabled="true"] { opacity: .6; cursor: progress; }
 @media (max-width: 520px) {
   .grid { grid-template-columns: repeat(2, 1fr); gap: .75rem; }
   .card-body { padding: .7rem .75rem .8rem; }

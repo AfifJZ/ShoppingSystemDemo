@@ -30,7 +30,7 @@ function currentPage() {
 /** Current session, fetched once per page load. Call refreshSession() after sign-in changes. */
 let sessionPromise = null;
 export function getSession() {
-  sessionPromise ??= api.session().catch(() => ({ signedIn: false, role: null, cartCount: 0 }));
+  sessionPromise ??= api.session().then((s) => ({ ...s, known: true })).catch(() => ({ signedIn: false, role: null, cartCount: 0, known: true }));
   return sessionPromise;
 }
 export function refreshSession() {
@@ -48,6 +48,7 @@ function renderHeader(session = { role: null, cartCount: 0 }) {
   const role = roleOf(session);
   const links = NAV[role];
   const wasOpen = el.querySelector(".nav.open") !== null;
+  const typing = document.activeElement?.id === "site-q" ? document.activeElement.value : null;
   el.className = "site-header";
   el.innerHTML = `
     <div class="announce-bar"><div class="wrap"><span>Free delivery on orders from RM150 in Peninsular Malaysia. Self collection is always free.</span><a href="refunds.html">Delivery and returns</a></div></div>
@@ -66,6 +67,12 @@ function renderHeader(session = { role: null, cartCount: 0 }) {
       .map(([key, label]) => `<a href="shop.html?category=${key}"${here === "shop.html" && new URLSearchParams(location.search).get("category") === key ? ' aria-current="page"' : ""}>${label}</a>`)
       .join("")}</div></nav>`}`;
   document.body.classList.toggle("role-staff", role === "staff");
+  if (session.known) document.body.classList.add("role-known");
+  if (typing !== null && el.querySelector("#site-q")) {
+    const q = el.querySelector("#site-q");
+    q.value = typing;
+    q.focus();
+  }
   const btn = el.querySelector(".menu-btn");
   const nav = el.querySelector(".nav");
   btn.addEventListener("click", () => btn.setAttribute("aria-expanded", String(nav.classList.toggle("open"))));
@@ -278,15 +285,16 @@ window.addEventListener("cart:change", (e) => updateCartCount(e.detail.count));
 // "Add" buttons on product cards, anywhere on the site.
 document.addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-add]");
-  if (!btn) return;
-  btn.disabled = true;
+  if (!btn || btn.getAttribute("aria-disabled") === "true") return;
+  // aria-disabled (not disabled) keeps keyboard focus on the button while the request runs.
+  btn.setAttribute("aria-disabled", "true");
   try {
     const { added } = await api.addToCart(btn.dataset.add, 1);
-    toast(`Added ${added} to cart. <a href="cart.html">View cart</a>`);
+    toast(`Added ${Number(added)} to cart. <a href="cart.html">View cart</a>`);
   } catch (err) {
     toast(escapeHtml(err.message));
   } finally {
-    btn.disabled = false;
+    btn.removeAttribute("aria-disabled");
   }
 });
 
