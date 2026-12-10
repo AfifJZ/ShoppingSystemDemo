@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shop | Tukang Hardware</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="assets/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">
   <script type="module" src="assets/layout.js"></script>
 </head>
@@ -18,10 +18,6 @@
     <div class="ruler" aria-hidden="true" style="margin-bottom:1.5rem"></div>
 
     <form class="toolbar" id="filters" role="search" aria-label="Filter products">
-      <div class="field">
-        <label for="q">Search</label>
-        <input type="search" id="q" name="q" placeholder="For example: wrench or TH-104" maxlength="80">
-      </div>
       <div class="field">
         <label for="category">Category</label>
         <select id="category" name="category"></select>
@@ -54,7 +50,8 @@
     form.category.innerHTML =
       `<option value="">All categories</option>` +
       Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
-    form.q.value = params.get("q") ?? "";
+    const term = (params.get("q") ?? "").trim();
+    if (term) document.querySelector("h1").textContent = `Results for "${term}"`;
     form.category.value = CATEGORIES[params.get("category")] ? params.get("category") : "";
     form.sort.value = ["name", "price-asc", "price-desc"].includes(params.get("sort")) ? params.get("sort") : "name";
 
@@ -62,15 +59,19 @@
     async function render() {
       const mine = ++seq;
       const query = { sort: form.sort.value };
-      if (form.q.value.trim()) query.q = form.q.value.trim();
+      if (term) query.q = term;
       if (form.category.value) query.category = form.category.value;
-      history.replaceState(null, "", `?${new URLSearchParams({ ...query, sort: query.sort === "name" ? "" : query.sort })}`.replace(/[?&]sort=(?=&|$)/, "").replace(/\?$/, "") || location.pathname);
+      const shown = new URLSearchParams();
+      if (query.q) shown.set("q", query.q);
+      if (query.category) shown.set("category", query.category);
+      if (query.sort !== "name") shown.set("sort", query.sort);
+      history.replaceState(null, "", shown.size ? `?${shown}` : location.pathname);
       try {
         const list = await api.products(query);
         if (mine !== seq) return;
         grid.innerHTML = list.length
           ? list.map(productCard).join("")
-          : `<p class="empty">No products match. Try another word or clear the category.</p>`;
+          : `<p class="empty">No products match. Try another word, or <a href="shop.html">see all products</a>.</p>`;
         count.textContent = `${list.length} product${list.length === 1 ? "" : "s"}`;
       } catch (err) {
         grid.innerHTML = `<p class="empty">${escapeHtml(err.message)}</p>`;

@@ -53,6 +53,7 @@ function renderHeader(session = { role: null, cartCount: 0 }) {
     <div class="announce-bar"><div class="wrap"><span>Free delivery on orders from RM150 in Peninsular Malaysia. Self collection is always free.</span><a href="refunds.html">Delivery and returns</a></div></div>
     <div class="wrap">
       <a class="brand" href="index.html">${LOGO}Tukang <span>Hardware</span></a>
+      ${role === "staff" ? "" : searchForm()}
       <button class="btn-plain menu-btn" type="button" aria-expanded="${wasOpen}" aria-controls="site-nav">${icon("menu", 24)}<span class="visually-hidden">Menu</span></button>
       <nav class="nav${wasOpen ? " open" : ""}" id="site-nav" aria-label="Main">
         ${links.map(([href, label]) => `<a href="${href}"${href === here ? ' aria-current="page"' : ""}>${label}</a>`).join("")}
@@ -60,7 +61,11 @@ function renderHeader(session = { role: null, cartCount: 0 }) {
           ? `<button type="button" class="btn btn-secondary btn-small" data-sign-out>Sign out</button>`
           : `<a class="cart-link" href="cart.html"${here === "cart.html" ? ' aria-current="page"' : ""}>${icon("shopping-cart")}<span>Cart</span><span class="cart-count" data-cart-count></span></a>`}
       </nav>
-    </div>`;
+    </div>
+    ${role === "staff" ? "" : `<nav class="cat-bar" aria-label="Categories"><div class="wrap">${Object.entries(CATEGORIES)
+      .map(([key, label]) => `<a href="shop.html?category=${key}"${here === "shop.html" && new URLSearchParams(location.search).get("category") === key ? ' aria-current="page"' : ""}>${label}</a>`)
+      .join("")}</div></nav>`}`;
+  document.body.classList.toggle("role-staff", role === "staff");
   const btn = el.querySelector(".menu-btn");
   const nav = el.querySelector(".nav");
   btn.addEventListener("click", () => btn.setAttribute("aria-expanded", String(nav.classList.toggle("open"))));
@@ -70,6 +75,15 @@ function renderHeader(session = { role: null, cartCount: 0 }) {
   });
   updateCartCount(session.cartCount ?? 0);
   renderFooter(session);
+}
+
+function searchForm() {
+  const q = currentPage() === "shop.html" ? new URLSearchParams(location.search).get("q") ?? "" : "";
+  return `<form class="site-search" action="shop.html" method="get" role="search">
+    <label class="visually-hidden" for="site-q">Search products</label>
+    <input type="search" id="site-q" name="q" placeholder="Search tools and fixings" maxlength="80" value="${escapeHtml(q)}">
+    <button type="submit" aria-label="Search">${icon("search", 20)}</button>
+  </form>`;
 }
 
 function updateCartCount(n) {
@@ -148,14 +162,21 @@ function renderStorageNotice() {
 }
 
 export function productCard(p) {
-  const stockNote = p.stock === 0 ? `<span class="stock-low">Out of stock</span>` : p.stock <= 5 ? `<span class="stock-low">Only ${p.stock} left</span>` : "";
+  const stockNote =
+    p.stock === 0 ? `<span class="stock stock-out">Out of stock</span>`
+    : p.stock <= 5 ? `<span class="stock stock-low">Only ${p.stock} left</span>`
+    : `<span class="stock stock-ok">In stock</span>`;
   return `
     <article class="card">
       <div class="card-img"><img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.imageAlt)}" loading="lazy" width="400" height="300"></div>
       <div class="card-body">
         <span class="card-meta">${escapeHtml(CATEGORIES[p.category] ?? "")}</span>
         <h3 class="card-title"><a href="product.html?id=${encodeURIComponent(p.id)}">${escapeHtml(p.name)}</a></h3>
-        <div class="card-foot"><span class="price">${formatPrice(p.price)}</span>${stockNote}</div>
+        ${stockNote}
+        <div class="card-foot">
+          <span class="price">${formatPrice(p.price)}</span>
+          <button type="button" class="btn btn-small card-add" data-add="${escapeHtml(p.id)}" ${p.stock === 0 ? "disabled" : ""}>Add<span class="visually-hidden"> ${escapeHtml(p.name)} to cart</span></button>
+        </div>
       </div>
     </article>`;
 }
@@ -253,6 +274,21 @@ export async function requireAdmin() {
 }
 
 window.addEventListener("cart:change", (e) => updateCartCount(e.detail.count));
+
+// "Add" buttons on product cards, anywhere on the site.
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-add]");
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    const { added } = await api.addToCart(btn.dataset.add, 1);
+    toast(`Added ${added} to cart. <a href="cart.html">View cart</a>`);
+  } catch (err) {
+    toast(escapeHtml(err.message));
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 // Clear a field's error as soon as its value becomes valid.
 document.addEventListener("input", (e) => {

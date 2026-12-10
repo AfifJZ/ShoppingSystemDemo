@@ -68,7 +68,7 @@ Any host that runs a long-lived Node.js 22.13+ process with a writable disk work
 
 ## Design
 
-Ink and paper colours, condensed uppercase headings, orange for actions, and tape-measure rulers as the one decorative detail. Headings use Barlow Condensed (SIL Open Font License), served from `site/assets/fonts`. Icons come from Lucide (ISC licence). Nothing is loaded from third-party servers.
+Laid out like a trade hardware retailer: header search, a category row, product cards with stock status and an Add button, one orange action colour, and tape-measure rulers as the one decorative detail. Text uses Plus Jakarta Sans (SIL Open Font License), served from `site/assets/fonts`. Icons come from Lucide (ISC licence). Nothing is loaded from third-party servers.
 
 ## Accessibility
 
