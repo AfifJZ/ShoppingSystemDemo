@@ -1,0 +1,11 @@
+{
+  "name": "tukang-hardware-demo",
+  "private": true,
+  "description": "Student portfolio demo of a small Malaysian hardware shop.",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}
