@@ -129,6 +129,7 @@ export function createApp({
   publicUrl = null,
 }) {
   staffEmail = staffEmail.trim().toLowerCase();
+  if (stripe && !publicUrl) throw new Error("publicUrl is required when card payments are on, so Stripe's return links never come from the Host header.");
   staticDir = resolve(staticDir);
   const loginLimiter = rateLimiter(10, 10 * 60 * 1000, now);
   const workspaceLimiter = rateLimiter(60, HOUR, now);
@@ -301,10 +302,11 @@ export function createApp({
 
   // ---------- card payments (Stripe test mode) ----------
 
-  function siteOrigin(req) {
-    if (publicUrl) return publicUrl.replace(/\/$/, "");
-    return `${isHttps(req) ? "https" : "http"}://${req.headers.host}`;
-  }
+  // Stripe's minimum Checkout lifetime is 30 minutes; 32 leaves room for clock and network delay.
+  const PAY_WINDOW_SECONDS = 32 * 60;
+  // After this, no Checkout Session for the order can still be payable, so the hold can be released safely.
+  const SAFE_RELEASE_MS = (PAY_WINDOW_SECONDS + 3 * 60) * 1000;
+  const siteOrigin = () => publicUrl.replace(/\/$/, "");
 
   /** Cancels an unpaid card order: stock goes back on the shelf and the items back into the cart. */
   function releaseOrder(order) {
@@ -318,17 +320,40 @@ export function createApp({
     });
   }
 
-  /** Asks Stripe for the current state of a pending card order and records it. Never trusts the browser. */
-  async function syncPayment(order) {
-    if (!order || order.payment_status !== "pending" || !order.stripe_session_id || !stripe) return order;
+  /**
+   * Asks Stripe about a pending card order and records the answer. Never trusts the browser.
+   * Returns "paid", "released", "open" or "unknown". A hold is only released when Stripe says the
+   * session expired, or when no session can still be payable.
+   */
+  async function checkPayment(order) {
+    if (!order || order.payment_status !== "pending") return order?.payment_status ?? "unknown";
+    if (!order.stripe_session_id) {
+      // The session may have been created even though we never got its id; wait out its lifetime.
+      if (now() - Number(order.created_at) > SAFE_RELEASE_MS) { releaseOrder(order); return "released"; }
+      return "unknown";
+    }
+    if (!stripe) return "unknown";
     try {
       const session = await stripe.retrieveCheckoutSession(order.stripe_session_id);
-      if (session.payment_status === "paid") q.markPaid.run(now(), order.id);
-      else if (session.status === "expired") releaseOrder(order);
+      if (session.payment_status === "paid") { q.markPaid.run(now(), order.id); return "paid"; }
+      if (session.status === "expired") { releaseOrder(order); return "released"; }
+      return "open";
     } catch (err) {
       console.error("Stripe check failed:", err.message);
+      return "unknown";
     }
+  }
+
+  async function syncPayment(order) {
+    if (!order) return order;
+    await checkPayment(order);
     return q.order.get(order.workspace_id, order.id);
+  }
+
+  /** Background check of every held card order, across workspaces. */
+  async function sweepPayments() {
+    const rows = db.prepare("SELECT * FROM orders WHERE payment_status = 'pending' AND created_at < ?").all(now() - 60 * 1000);
+    for (const row of rows) await checkPayment(row);
   }
 
   // ---------- routes ----------
@@ -476,64 +501,83 @@ export function createApp({
 
       // Card: stock is held while the customer pays on Stripe's hosted page. Amounts come from the database.
       const order = q.order.get(ctx.ws, id);
-      const origin = siteOrigin(req);
+      const origin = siteOrigin();
       const lineItems = q.lines.all(id).map((l) => ({ quantity: Number(l.qty), price_data: { currency: "myr", unit_amount: Number(l.price_sen), product_data: { name: l.name } } }));
       if (Number(order.delivery_sen) > 0) lineItems.push({ quantity: 1, price_data: { currency: "myr", unit_amount: Number(order.delivery_sen), product_data: { name: "Delivery" } } });
-      try {
-        const session = await stripe.createCheckoutSession({
-          mode: "payment",
-          payment_method_types: ["card"],
-          line_items: lineItems,
-          client_reference_id: id,
-          metadata: { order_id: id },
-          success_url: `${origin}/order.html?id=${encodeURIComponent(id)}`,
-          cancel_url: `${origin}/checkout.html?cancelled=${encodeURIComponent(id)}`,
-          expires_at: Math.floor(now() / 1000) + 30 * 60,
-        });
-        q.setSession.run(session.id, id);
-        return [201, { order: orderJson(q.order.get(ctx.ws, id)), checkoutUrl: session.url }];
-      } catch (err) {
-        console.error("Stripe checkout failed:", err.message);
-        releaseOrder(order);
-        throw new HttpError(502, "Card payment could not start. Your cart is unchanged. Try again, or choose cash on delivery.");
+      const checkoutParams = {
+        mode: "payment",
+        payment_method_types: ["card"],
+        line_items: lineItems,
+        client_reference_id: id,
+        metadata: { order_id: id },
+        success_url: `${origin}/order.html?id=${encodeURIComponent(id)}`,
+        cancel_url: `${origin}/checkout.html?cancelled=${encodeURIComponent(id)}`,
+        expires_at: Math.floor(now() / 1000) + PAY_WINDOW_SECONDS,
+      };
+      // The idempotency key makes a retry return the same session if the first call did reach Stripe.
+      const options = { idempotencyKey: `checkout-${id}` };
+      let session = null;
+      for (let attempt = 0; attempt < 2 && !session; attempt++) {
+        try {
+          session = await stripe.createCheckoutSession(checkoutParams, options);
+        } catch (err) {
+          console.error("Stripe checkout failed:", err.message);
+          if (err.definite) {
+            // Stripe answered with an error, so no session exists: give the cart back now.
+            releaseOrder(order);
+            throw new HttpError(502, "Card payment could not start. Your cart is unchanged. Try again, or choose cash on delivery.");
+          }
+        }
       }
+      if (!session) {
+        // Stripe never answered. A session might exist, so the hold stays until it would have expired.
+        throw new HttpError(502, "Card payment could not start because Stripe did not respond. No payment was taken. Your items return to your cart within 35 minutes.");
+      }
+      q.setSession.run(session.id, id);
+      return [201, { order: orderJson(q.order.get(ctx.ws, id)), checkoutUrl: session.url }];
     }],
 
     // The customer came back from Stripe without paying. Stripe is asked first, so a paid order is never cancelled.
     ["POST", /^\/api\/orders\/([\w-]+)\/cancel-payment$/, async (ctx, req, url, [id]) => {
       let row = q.order.get(ctx.ws, id);
       if (!row || (row.user_id ?? null) !== (ctx.userId ?? null)) throw new HttpError(404, "Order not found.");
-      row = await syncPayment(row);
-      if (row.payment_status === "pending") {
+      let state = await checkPayment(row);
+      if (state === "open") {
         try {
-          if (row.stripe_session_id) await stripe?.expireCheckoutSession(row.stripe_session_id);
+          await stripe.expireCheckoutSession(row.stripe_session_id);
         } catch (err) {
           console.error("Stripe expire failed:", err.message);
         }
-        row = await syncPayment(row);
-        if (row.payment_status === "pending") releaseOrder(row);
+        state = await checkPayment(q.order.get(ctx.ws, id));
+      }
+      if (state === "open" || state === "unknown") {
+        // Without Stripe's confirmation the session might still be paid, so the order stays on hold.
+        throw new HttpError(503, "We could not confirm the cancellation with Stripe yet. No payment was taken; your order is on hold. Try again in a minute.");
       }
       return { order: orderJson(q.order.get(ctx.ws, id)), cart: cartSummary(ctx.ws) };
     }],
 
     // Staff see every order in the workspace; customers and guests only their own.
     ["GET", /^\/api\/orders$/, async (ctx) => {
-      for (const p of q.pendingOrders.all(ctx.ws)) await syncPayment(p);
+      await Promise.all(q.pendingOrders.all(ctx.ws).map(checkPayment));
       const rows = ctx.role === "admin" ? q.ordersAll.all(ctx.ws) : q.ordersFor.all(ctx.ws, ctx.userId);
       return { orders: rows.map(orderJson) };
     }],
 
     ["GET", /^\/api\/orders\/([\w-]+)$/, async (ctx, req, url, [id]) => {
-      const row = await syncPayment(q.order.get(ctx.ws, id));
+      const found = q.order.get(ctx.ws, id);
       // Staff see every order in the workspace; everyone else only their own (guests: orders placed while signed out).
-      if (!row || (ctx.role !== "admin" && (row.user_id ?? null) !== (ctx.userId ?? null))) throw new HttpError(404, "Order not found.");
-      return { order: orderJson(row) };
+      if (!found || (ctx.role !== "admin" && (found.user_id ?? null) !== (ctx.userId ?? null))) throw new HttpError(404, "Order not found.");
+      return { order: orderJson(await syncPayment(found)) };
     }],
 
     ["PATCH", /^\/api\/orders\/([\w-]+)$/, (ctx, req, url, [id], body) => {
       requireAdmin(ctx);
       if (!ORDER_STATUSES.includes(body.status)) throw new HttpError(400, "Choose a listed status.", "status");
-      if (!Number(q.setStatus.run(body.status, ctx.ws, id).changes)) throw new HttpError(404, "Order not found.");
+      const current = q.order.get(ctx.ws, id);
+      if (!current) throw new HttpError(404, "Order not found.");
+      if (current.payment_status === "pending") throw new HttpError(409, "Wait for the card payment to finish before changing this order.", "status");
+      q.setStatus.run(body.status, ctx.ws, id);
       return { order: orderJson(q.order.get(ctx.ws, id)) };
     }],
 
@@ -709,5 +753,5 @@ export function createApp({
     return purgeIdleWorkspaces(db, now() - WORKSPACE_TTL);
   }
 
-  return { handle, maintenance };
+  return { handle, maintenance, sweepPayments };
 }

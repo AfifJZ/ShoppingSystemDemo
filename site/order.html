@@ -29,7 +29,7 @@
     const root = document.getElementById("order");
     const id = new URLSearchParams(location.search).get("id") ?? "";
     const headings = {
-      pending: ["Confirming your payment", "Stripe is confirming the card payment. This page updates by itself."],
+      pending: ["Confirming your payment", "Stripe is confirming the card payment. This page checks again by itself."],
       cancelled: ["Payment cancelled", "The card payment was not completed, so this order was cancelled and the items went back in your cart."],
     };
     function render(order) {
@@ -61,10 +61,14 @@
     try {
       let order = await api.order(id);
       render(order);
-      // Coming back from Stripe the payment is usually confirmed already; if not, check a few more times.
-      for (let i = 0; i < 5 && order.paymentStatus === "pending"; i++) {
-        await new Promise((r) => setTimeout(r, 2000));
-        order = await api.order(id);
+      // Coming back from Stripe the payment is usually confirmed already; if not, keep checking for about two minutes.
+      for (let wait = 2000, waited = 0; order.paymentStatus === "pending" && waited < 120000; waited += wait, wait = Math.min(wait * 1.5, 15000)) {
+        await new Promise((r) => setTimeout(r, wait));
+        order = await api.order(id).catch(() => order);
+        render(order);
+      }
+      if (order.paymentStatus === "pending") {
+        headings.pending[1] = "Stripe has not confirmed the payment yet. Reload this page in a few minutes; if no payment was taken, the order is cancelled automatically.";
         render(order);
       }
     } catch (err) {

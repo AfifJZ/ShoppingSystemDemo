@@ -35,7 +35,7 @@ const app = createApp({
   staffEmail: process.env.STAFF_EMAIL || undefined,
   staffPassword: process.env.STAFF_PASSWORD || undefined,
   stripe,
-  publicUrl: process.env.PUBLIC_URL,
+  publicUrl: process.env.PUBLIC_URL || `http://localhost:${port}`,
 });
 
 if (!process.env.STAFF_PASSWORD) {
@@ -44,8 +44,10 @@ if (!process.env.STAFF_PASSWORD) {
 app.maintenance();
 setInterval(() => {
   const removed = app.maintenance();
-  if (removed) console.log(`Removed ${removed} idle demo workspace(s).`);
+  if (removed) console.log(`Removed ${removed} idle workspace(s).`);
 }, 15 * 60 * 1000).unref();
+// Settles card orders whose customers never came back from Stripe.
+setInterval(() => app.sweepPayments().catch((err) => console.error(err)), 5 * 60 * 1000).unref();
 
 const server = createServer(app.handle);
 server.listen(port, host, () => console.log(`Tukang Hardware demo on http://localhost:${port}/`));

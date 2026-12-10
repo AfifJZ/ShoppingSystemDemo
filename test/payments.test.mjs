@@ -15,22 +15,28 @@ function fakeStripe() {
   let n = 0;
   return {
     sessions,
-    failNext: false,
-    async createCheckoutSession(params) {
-      if (this.failNext) { this.failNext = false; throw new StripeError("Stripe is down"); }
+    fail: [],          // queue of "definite" | "network" failures for createCheckoutSession
+    offline: false,    // when true, retrieve and expire throw like a network error
+    keys: [],
+    async createCheckoutSession(params, options = {}) {
+      this.keys.push(options.idempotencyKey);
+      const f = this.fail.shift();
+      if (f === "definite") throw new StripeError("Your card was declined", true);
+      if (f === "network") throw new StripeError("Stripe did not respond", false);
       const id = `cs_test_${++n}`;
       sessions.set(id, { id, params, status: "open", payment_status: "unpaid", url: `https://checkout.stripe.com/c/pay/${id}` });
       return sessions.get(id);
     },
-    async retrieveCheckoutSession(id) { return sessions.get(id); },
-    async expireCheckoutSession(id) { const s = sessions.get(id); if (s.status === "open") s.status = "expired"; return s; },
+    async retrieveCheckoutSession(id) { if (this.offline) throw new StripeError("timeout"); return sessions.get(id); },
+    async expireCheckoutSession(id) { if (this.offline) throw new StripeError("timeout"); const s = sessions.get(id); if (s.status === "open") s.status = "expired"; return s; },
     pay(id) { const s = sessions.get(id); s.status = "complete"; s.payment_status = "paid"; },
   };
 }
 
 const stripe = fakeStripe();
 const db = openDb(":memory:");
-const app = createApp({ db, staticDir: resolve(root, "site"), stripe, publicUrl: "https://shop.example" });
+let clock = Date.now();
+const app = createApp({ db, staticDir: resolve(root, "site"), stripe, publicUrl: "https://shop.example", now: () => clock });
 const plainApp = createApp({ db: openDb(":memory:"), staticDir: resolve(root, "site") });
 let server, plain, base, plainBase;
 
@@ -122,14 +128,65 @@ test("cancelling returns stock and puts the items back in the cart", async () =>
   assert.equal([...stripe.sessions.values()].at(-1).status, "expired");
 });
 
-test("a Stripe outage cancels the attempt and keeps the cart", async () => {
+test("a definite Stripe error gives the cart back at once", async () => {
   const c = client();
   await c("POST", "/api/cart/items", { productId: "utility-knife-18mm", qty: 2 });
-  stripe.failNext = true;
+  stripe.fail.push("definite");
   const r = await c("POST", "/api/orders", details);
   assert.equal(r.status, 502);
   assert.equal(await stock(c, "utility-knife-18mm"), 55);
   assert.equal((await c("GET", "/api/cart")).json.count, 2);
+});
+
+test("one network blip is retried with the same idempotency key", async () => {
+  const c = client();
+  await c("POST", "/api/cart/items", { productId: "desk-stapler", qty: 1 });
+  stripe.keys.length = 0;
+  stripe.fail.push("network");
+  const r = await c("POST", "/api/orders", details);
+  assert.equal(r.status, 201);
+  assert.equal(stripe.keys.length, 2);
+  assert.equal(stripe.keys[0], stripe.keys[1]);
+  assert.equal(stripe.keys[0], `checkout-${r.json.order.id}`);
+});
+
+test("if Stripe never answers, stock stays held until no session can be paid", async () => {
+  const c = client();
+  await c("POST", "/api/cart/items", { productId: "two-hole-punch", qty: 4 });
+  stripe.fail.push("network", "network");
+  const r = await c("POST", "/api/orders", details);
+  assert.equal(r.status, 502);
+  assert.equal(await stock(c, "two-hole-punch"), 11, "still held: a session might exist");
+  assert.equal((await c("GET", "/api/cart")).json.count, 0);
+  clock += 36 * 60 * 1000;
+  await c("GET", "/api/orders");
+  assert.equal(await stock(c, "two-hole-punch"), 15);
+  assert.equal((await c("GET", "/api/cart")).json.count, 4);
+  clock -= 36 * 60 * 1000;
+});
+
+test("cancel never releases an order Stripe has not confirmed", async () => {
+  const c = client();
+  await c("POST", "/api/cart/items", { productId: "flat-screwdriver-6mm", qty: 2 });
+  const { order } = (await c("POST", "/api/orders", details)).json;
+  stripe.offline = true;
+  const r = await c("POST", `/api/orders/${order.id}/cancel-payment`, {});
+  stripe.offline = false;
+  assert.equal(r.status, 503);
+  assert.equal((await c("GET", `/api/orders/${order.id}`)).json.order.paymentStatus, "pending");
+  assert.equal(await stock(c, "flat-screwdriver-6mm"), 33);
+});
+
+test("staff cannot change an order while its card payment is pending", async () => {
+  const c = client();
+  await c("POST", "/api/cart/items", { productId: "desk-stapler", qty: 1 });
+  const { order } = (await c("POST", "/api/orders", details)).json;
+  await c("POST", "/api/auth/staff", { email: "staff@tukang.test", password: "workshop-2026" });
+  assert.equal((await c("PATCH", `/api/orders/${order.id}`, { status: "Cancelled" })).status, 409);
+});
+
+test("card payments need a configured public URL", () => {
+  assert.throws(() => createApp({ db: openDb(":memory:"), staticDir: resolve(root, "site"), stripe: fakeStripe() }), /publicUrl/);
 });
 
 test("another browser cannot cancel someone else's payment", async () => {
