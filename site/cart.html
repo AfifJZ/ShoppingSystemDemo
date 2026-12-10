@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en-MY">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cart | Tukang Hardware (demo)</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script type="module" src="assets/layout.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header data-site-header></header>
+
+  <main id="main" class="wrap section">
+    <h1>Your cart</h1>
+    <div id="cart"></div>
+  </main>
+
+  <footer data-site-footer></footer>
+
+  <script type="module">
+    import { cartSummary, setCartQty, BUSINESS, formatPrice } from "./assets/store.js";
+    import { escapeHtml } from "./assets/layout.js";
+
+    const root = document.getElementById("cart");
+
+    function render(focusId) {
+      const { lines, subtotal, deliveryFee, total } = cartSummary("door");
+      if (lines.length === 0) {
+        root.innerHTML = `<div class="panel empty"><p>Your cart is empty.</p><a class="btn" href="shop.html">Browse products</a></div>`;
+        return;
+      }
+      const toFree = BUSINESS.freeDeliveryFrom - subtotal;
+      root.innerHTML = `
+        <div class="layout-2">
+          <div class="table-wrap">
+            <table class="data">
+              <caption class="visually-hidden">Items in your cart</caption>
+              <thead><tr><th scope="col"><span class="visually-hidden">Image</span></th><th scope="col">Product</th><th scope="col">Quantity</th><th scope="col" class="num">Price</th><th scope="col" class="num">Subtotal</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr></thead>
+              <tbody>
+                ${lines
+                  .map(
+                    (l) => `<tr>
+                      <td><img class="thumb" src="${escapeHtml(l.product.image)}" alt="" width="64" height="48"></td>
+                      <td><a href="product.html?id=${encodeURIComponent(l.id)}">${escapeHtml(l.product.name)}</a></td>
+                      <td><label class="visually-hidden" for="qty-${l.id}">Quantity of ${escapeHtml(l.product.name)}</label>
+                        <input class="qty" type="number" id="qty-${l.id}" data-id="${l.id}" min="1" max="${l.product.stock}" value="${l.qty}" inputmode="numeric"></td>
+                      <td class="num">${formatPrice(l.product.price)}</td>
+                      <td class="num">${formatPrice(l.product.price * l.qty)}</td>
+                      <td><button type="button" class="btn btn-secondary btn-small" data-remove="${l.id}">Remove<span class="visually-hidden"> ${escapeHtml(l.product.name)}</span></button></td>
+                    </tr>`,
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+          <aside class="panel summary" aria-labelledby="sum-title">
+            <h2 id="sum-title">Summary</h2>
+            <dl>
+              <dt>Items</dt><dd>${formatPrice(subtotal)}</dd>
+              <dt>Delivery</dt><dd>${deliveryFee === 0 ? "Free" : formatPrice(deliveryFee)}</dd>
+              <dt class="total">Total</dt><dd class="total">${formatPrice(total)}</dd>
+            </dl>
+            <p class="small muted">${toFree > 0 ? `Add ${formatPrice(toFree)} more for free delivery. ` : ""}Choose self collection at checkout to skip the delivery fee.</p>
+            <a class="btn" href="checkout.html" style="width:100%">Go to checkout</a>
+          </aside>
+        </div>`;
+      if (focusId) document.getElementById(`qty-${focusId}`)?.focus();
+    }
+
+    root.addEventListener("change", (e) => {
+      const input = e.target.closest("input[data-id]");
+      if (!input) return;
+      const qty = Number.parseInt(input.value, 10);
+      setCartQty(input.dataset.id, Number.isInteger(qty) && qty > 0 ? qty : 1);
+      render(input.dataset.id);
+    });
+    root.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-remove]");
+      if (!btn) return;
+      setCartQty(btn.dataset.remove, 0);
+      render();
+      root.querySelector("input[data-id], .btn")?.focus();
+    });
+
+    render();
+  </script>
+</body>
+</html>

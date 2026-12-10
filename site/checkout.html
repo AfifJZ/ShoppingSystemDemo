@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en-MY">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout | Tukang Hardware (demo)</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script type="module" src="assets/layout.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header data-site-header></header>
+
+  <main id="main" class="wrap section">
+    <h1>Checkout</h1>
+    <p class="notice">This is a demo. Your details stay in this browser and no order is sent anywhere. Use made-up details if you prefer.</p>
+
+    <div class="layout-2" style="margin-top:1.5rem">
+      <form id="checkout" novalidate>
+        <fieldset>
+          <legend>Delivery method</legend>
+          <label class="radio-card"><input type="radio" name="delivery" value="door" checked>
+            <span><strong>Door delivery</strong><br><span class="hint" id="door-hint"></span></span></label>
+          <label class="radio-card"><input type="radio" name="delivery" value="collect">
+            <span><strong>Self collection</strong><br><span class="hint">Free. In a real shop you would collect from the counter.</span></span></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Contact details</legend>
+          <div class="field">
+            <label for="name">Full name</label>
+            <input type="text" id="name" name="name" autocomplete="name" required maxlength="80" data-error="Enter your name.">
+          </div>
+          <div class="field">
+            <label for="phone">Phone number <span class="hint">So the courier can reach you</span></label>
+            <input type="tel" id="phone" name="phone" autocomplete="tel" required pattern="[0-9+\-\s]{9,15}" maxlength="15" aria-describedby="phone-hint" data-error="Enter a phone number of 9 to 15 digits, for example 012-345 6789.">
+            <span class="hint" id="phone-hint">For example 012-345 6789</span>
+          </div>
+          <div class="field" id="address-field">
+            <label for="address">Delivery address</label>
+            <textarea id="address" name="address" autocomplete="street-address" required maxlength="300" data-error="Enter a delivery address, or choose self collection."></textarea>
+          </div>
+          <div class="field">
+            <label for="note">Note for the order <span class="hint">Optional</span></label>
+            <input type="text" id="note" name="note" maxlength="140">
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Payment</legend>
+          <label class="radio-card"><input type="radio" name="payment" value="cod" checked>
+            <span><strong>Cash on delivery</strong><br><span class="hint">Pay when the order arrives or is collected.</span></span></label>
+          <label class="radio-card"><input type="radio" name="payment" value="card" disabled>
+            <span><strong>Card or online banking</strong><br><span class="hint">Not available in this demo. No payment details are ever asked for.</span></span></label>
+        </fieldset>
+
+        <div class="field">
+          <label class="check"><input type="checkbox" id="agree" name="agree" required data-error="Tick this box to place the order.">
+            <span>I have read the <a href="terms.html" target="_blank">terms and conditions</a> (opens in a new tab) and understand how my details are used, as set out in the <a href="privacy.html" target="_blank">privacy policy</a> (opens in a new tab).</span></label>
+        </div>
+
+        <button class="btn" type="submit">Place demo order</button>
+        <p class="status" id="status" role="alert"></p>
+      </form>
+
+      <aside class="panel summary" aria-labelledby="sum-title">
+        <h2 id="sum-title">Order summary</h2>
+        <div id="summary"></div>
+      </aside>
+    </div>
+  </main>
+
+  <footer data-site-footer></footer>
+
+  <script type="module">
+    import { cartSummary, placeOrder, getSession, BUSINESS, formatPrice } from "./assets/store.js";
+    import { escapeHtml, validateForm, setStatus } from "./assets/layout.js";
+
+    const form = document.getElementById("checkout");
+    const addressField = document.getElementById("address-field");
+    document.getElementById("door-hint").textContent =
+      `${formatPrice(BUSINESS.deliveryFee)}, free on orders from ${formatPrice(BUSINESS.freeDeliveryFrom)}. Peninsular Malaysia only.`;
+
+    const session = getSession();
+    if (session?.role === "customer" && session.name && !session.userId.startsWith("demo")) form.name.value = session.name;
+
+    function delivery() {
+      return form.delivery.value;
+    }
+
+    function renderSummary() {
+      const s = cartSummary(delivery());
+      if (s.lines.length === 0) {
+        document.querySelector(".layout-2").innerHTML = `<div class="panel empty"><p>Your cart is empty, so there is nothing to check out.</p><a class="btn" href="shop.html">Browse products</a></div>`;
+        return;
+      }
+      document.getElementById("summary").innerHTML = `
+        <ul style="list-style:none;padding:0;margin:0 0 1rem">
+          ${s.lines.map((l) => `<li style="display:flex;justify-content:space-between;gap:1rem;padding:.3rem 0"><span>${escapeHtml(l.product.name)} x ${l.qty}</span><span>${formatPrice(l.product.price * l.qty)}</span></li>`).join("")}
+        </ul>
+        <dl>
+          <dt>Items</dt><dd>${formatPrice(s.subtotal)}</dd>
+          <dt>Delivery</dt><dd>${s.deliveryFee === 0 ? "Free" : formatPrice(s.deliveryFee)}</dd>
+          <dt class="total">Total</dt><dd class="total">${formatPrice(s.total)}</dd>
+        </dl>
+        <a href="cart.html" class="small">Change cart</a>`;
+    }
+
+    function toggleAddress() {
+      const needed = delivery() === "door";
+      addressField.hidden = !needed;
+      form.address.required = needed;
+      if (!needed) form.address.value = "";
+    }
+
+    form.addEventListener("change", (e) => {
+      if (e.target.name === "delivery") {
+        toggleAddress();
+        renderSummary();
+      }
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const status = document.getElementById("status");
+      if (!validateForm(form)) {
+        setStatus(status, "Check the highlighted fields.");
+        return;
+      }
+      try {
+        const order = placeOrder({
+          contact: {
+            name: form.name.value.trim(),
+            phone: form.phone.value.trim(),
+            address: delivery() === "door" ? form.address.value.trim() : "",
+            note: form.note.value.trim(),
+          },
+          delivery: delivery(),
+          payment: "cod",
+        });
+        location.href = `order.html?id=${encodeURIComponent(order.id)}`;
+      } catch (err) {
+        setStatus(status, err.message);
+      }
+    });
+
+    toggleAddress();
+    renderSummary();
+  </script>
+</body>
+</html>

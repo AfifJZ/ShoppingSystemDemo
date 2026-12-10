@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "tukang", "runtimeExecutable": "node", "runtimeArgs": ["serve.mjs", "5181"], "port": 5181 }
+  ]
+}

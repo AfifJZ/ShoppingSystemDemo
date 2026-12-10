@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en-MY">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tukang Hardware (demo store)</title>
+  <meta name="description" content="Student portfolio demo of a small Malaysian hardware shop: product catalogue, cart, checkout and an admin view. No real orders or payments.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script type="module" src="assets/layout.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header data-site-header></header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <h1>Hand tools and fixings, priced in ringgit.</h1>
+          <p class="lead">A ten-product hardware shop built as a student project. Browse, add to cart and check out. Orders are saved in your browser, so you can see the whole flow without spending anything.</p>
+          <div class="hero-actions">
+            <a class="btn" href="shop.html">Browse products</a>
+            <a class="btn btn-secondary" href="account.html">Try the admin view</a>
+          </div>
+          <ul class="facts">
+            <li>Delivery RM8 flat, free on orders from RM150 (demo pricing)</li>
+            <li>Self collection option at checkout</li>
+            <li>Cash on delivery only; card payment is switched off in this demo</li>
+          </ul>
+        </div>
+        <img src="img/hero.jpg" alt="Set of drill bits in a holder on a workbench, with a person writing notes in the background" width="1000" height="562">
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="cats-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="cats-title">Shop by category</h2>
+        </div>
+        <div class="cats" id="cats"></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="new-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="new-title">In stock now</h2>
+          <a href="shop.html">See all products</a>
+        </div>
+        <div class="grid" id="featured"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer data-site-footer></footer>
+
+  <script type="module">
+    import { getProducts, CATEGORIES } from "./assets/store.js";
+    import { productCard, escapeHtml } from "./assets/layout.js";
+
+    const products = getProducts();
+    const covers = { hand: "img/hammer.jpg", measure: "img/measuretape.jpg", fasteners: "img/screws.jpg", office: "img/stapler.jpg" };
+
+    document.getElementById("cats").innerHTML = Object.entries(CATEGORIES)
+      .map(([key, label]) => {
+        const count = products.filter((p) => p.category === key).length;
+        return `<a class="cat" href="shop.html?category=${key}">
+          <img src="${covers[key]}" alt="" width="400" height="300" loading="lazy">
+          <span>${escapeHtml(label)} <small>${count} item${count === 1 ? "" : "s"}</small></span>
+        </a>`;
+      })
+      .join("");
+
+    // One in-stock product from each category, so the row shows the range.
+    const inStock = Object.keys(CATEGORIES)
+      .map((key) => products.find((p) => p.category === key && p.stock > 0))
+      .filter(Boolean);
+    document.getElementById("featured").innerHTML = inStock.length
+      ? inStock.map(productCard).join("")
+      : `<p class="empty">Nothing in stock right now.</p>`;
+  </script>
+</body>
+</html>

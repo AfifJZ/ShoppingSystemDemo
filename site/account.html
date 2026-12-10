@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en-MY">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account | Tukang Hardware (demo)</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script type="module" src="assets/layout.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header data-site-header></header>
+
+  <main id="main" class="wrap section">
+    <div id="account"></div>
+  </main>
+
+  <footer data-site-footer></footer>
+
+  <template id="signed-out">
+    <h1>Account</h1>
+    <p class="muted">You can check out without an account. An account only groups your demo orders together in this browser.</p>
+
+    <div class="layout-2" style="margin-top:1.5rem">
+      <div class="panel">
+        <div class="tabs" role="tablist" aria-label="Account">
+          <button type="button" role="tab" id="tab-in" aria-controls="panel-in" aria-selected="true">Sign in</button>
+          <button type="button" role="tab" id="tab-up" aria-controls="panel-up" aria-selected="false" tabindex="-1">Create account</button>
+        </div>
+
+        <form id="panel-in" role="tabpanel" aria-labelledby="tab-in" novalidate>
+          <div class="field">
+            <label for="in-email">Email</label>
+            <input type="email" id="in-email" name="email" autocomplete="username" required data-error="Enter the email you registered with.">
+          </div>
+          <div class="field">
+            <label for="in-password">Password</label>
+            <input type="password" id="in-password" name="password" autocomplete="current-password" required data-error="Enter your password.">
+          </div>
+          <button class="btn" type="submit">Sign in</button>
+          <p class="status" role="alert"></p>
+        </form>
+
+        <form id="panel-up" role="tabpanel" aria-labelledby="tab-up" hidden novalidate>
+          <div class="field">
+            <label for="up-name">Name</label>
+            <input type="text" id="up-name" name="name" autocomplete="name" required maxlength="80" data-error="Enter a name.">
+          </div>
+          <div class="field">
+            <label for="up-email">Email <span class="hint">Only used to sign in. Never sent anywhere.</span></label>
+            <input type="email" id="up-email" name="email" autocomplete="username" required data-error="Enter a valid email address.">
+          </div>
+          <div class="field">
+            <label for="up-password">Password</label>
+            <input type="password" id="up-password" name="password" autocomplete="new-password" required minlength="8" aria-describedby="pw-hint" data-error="Use at least 8 characters.">
+            <span class="hint" id="pw-hint">At least 8 characters. Do not reuse a real password: this is a demo.</span>
+          </div>
+          <div class="field">
+            <label class="check"><input type="checkbox" id="up-agree" name="agree" required data-error="Tick this box to create an account.">
+              <span>I agree to the <a href="terms.html" target="_blank">terms</a> and have read the <a href="privacy.html" target="_blank">privacy policy</a> (both open in a new tab).</span></label>
+          </div>
+          <button class="btn" type="submit">Create account</button>
+          <p class="status" role="alert"></p>
+        </form>
+      </div>
+
+      <aside class="panel">
+        <h2>Quick demo access</h2>
+        <p class="small">Skip the forms and look around with a ready-made role.</p>
+        <p><button type="button" class="btn btn-secondary" data-demo="customer" style="width:100%">Continue as demo customer</button></p>
+        <p><button type="button" class="btn btn-secondary" data-demo="admin" style="width:100%">Open the admin view</button></p>
+        <p class="small muted">The admin view lets you add, edit and remove products and update order status. Changes only affect this browser.</p>
+      </aside>
+    </div>
+    <section id="guest-orders" class="section" hidden aria-labelledby="guest-title">
+      <h2 id="guest-title">Orders placed in this browser without an account</h2>
+      <div class="orders"></div>
+    </section>
+  </template>
+
+  <template id="signed-in">
+    <h1>Hello, <span data-name></span></h1>
+    <p class="muted" data-role></p>
+    <p class="row-actions">
+      <a class="btn btn-secondary" href="admin.html" data-admin-link hidden>Go to admin view</a>
+      <button type="button" class="btn btn-secondary" data-signout>Sign out</button>
+    </p>
+    <section class="section" aria-labelledby="orders-title">
+      <h2 id="orders-title">Your orders</h2>
+      <div class="orders"></div>
+    </section>
+  </template>
+
+  <template id="privacy-tools">
+    <section class="section" aria-labelledby="data-title">
+      <h2 id="data-title">Your data</h2>
+      <div class="panel">
+        <p>Everything this site stores (cart, accounts, orders, catalogue edits) is in this browser's local storage. You can remove all of it now. This cannot be undone.</p>
+        <button type="button" class="btn btn-danger" data-delete-all>Delete all data stored by this site</button>
+        <p class="status" role="status"></p>
+      </div>
+    </section>
+  </template>
+
+  <script type="module">
+    import { getSession, signIn, register, signInDemo, signOut, getOrdersFor, deleteAllData, formatPrice, formatDate } from "./assets/store.js";
+    import { escapeHtml, validateForm, setStatus } from "./assets/layout.js";
+
+    const root = document.getElementById("account");
+    const next = new URLSearchParams(location.search).get("next");
+    const safeNext = next && /^[a-z]+\.html$/.test(next) ? next : null;
+
+    function ordersHtml(orders) {
+      if (!orders.length) return `<p class="muted">No orders yet. <a href="shop.html">Browse products</a>.</p>`;
+      return orders
+        .map(
+          (o) => `<article class="panel order">
+            <header><strong class="code">${escapeHtml(o.id)}</strong><span class="muted">${formatDate(o.createdAt)}</span></header>
+            <p>${o.lines.map((l) => `${escapeHtml(l.name)} x ${l.qty}`).join(", ")}</p>
+            <p><strong>${formatPrice(o.total)}</strong> &middot; ${o.delivery === "door" ? "Door delivery" : "Self collection"} &middot; Status: ${escapeHtml(o.status)}</p>
+            <a href="order.html?id=${encodeURIComponent(o.id)}">View order</a>
+          </article>`,
+        )
+        .join("");
+    }
+
+    function afterSignIn() {
+      if (safeNext && (safeNext !== "admin.html" || getSession()?.role === "admin")) location.href = safeNext;
+      else render();
+    }
+
+    function render() {
+      const session = getSession();
+      root.replaceChildren();
+      if (session) {
+        root.append(document.getElementById("signed-in").content.cloneNode(true));
+        root.querySelector("[data-name]").textContent = session.name;
+        root.querySelector("[data-role]").textContent =
+          session.role === "admin" ? "Signed in with the demo admin role." : session.userId.startsWith("demo") ? "Signed in as the demo customer." : `Signed in as ${session.email}.`;
+        root.querySelector("[data-admin-link]").hidden = session.role !== "admin";
+        if (safeNext === "admin.html" && session.role !== "admin") {
+          const note = document.createElement("p");
+          note.className = "notice";
+          note.textContent = "The admin view needs the demo admin role. Sign out, then choose \"Open the admin view\".";
+          root.querySelector("[data-role]").after(note);
+        }
+        root.querySelector(".orders").innerHTML = ordersHtml(getOrdersFor(session.userId));
+        root.querySelector("[data-signout]").addEventListener("click", () => { signOut(); render(); });
+      } else {
+        root.append(document.getElementById("signed-out").content.cloneNode(true));
+        wireSignedOut();
+        const guest = getOrdersFor(null);
+        if (guest.length) {
+          const sec = root.querySelector("#guest-orders");
+          sec.hidden = false;
+          sec.querySelector(".orders").innerHTML = ordersHtml(guest);
+        }
+      }
+      root.append(document.getElementById("privacy-tools").content.cloneNode(true));
+      root.querySelector("[data-delete-all]").addEventListener("click", (e) => {
+        if (!confirm("Delete your cart, accounts, orders and catalogue edits from this browser? This cannot be undone.")) return;
+        deleteAllData();
+        render();
+        setStatus(root.querySelector("[data-delete-all] + .status"), "All data stored by this site has been deleted.", true);
+      });
+    }
+
+    function wireSignedOut() {
+      const tabs = [...root.querySelectorAll('[role="tab"]')];
+      function select(tab) {
+        tabs.forEach((t) => {
+          const on = t === tab;
+          t.setAttribute("aria-selected", String(on));
+          t.tabIndex = on ? 0 : -1;
+          document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+        });
+        tab.focus();
+      }
+      tabs.forEach((t, i) => {
+        t.addEventListener("click", () => select(t));
+        t.addEventListener("keydown", (e) => {
+          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+            e.preventDefault();
+            select(tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]);
+          }
+        });
+      });
+
+      root.querySelector("#panel-in").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const status = e.target.querySelector(".status");
+        if (!validateForm(e.target)) return setStatus(status, "Check the highlighted fields.");
+        try {
+          await signIn(e.target.email.value, e.target.password.value);
+          afterSignIn();
+        } catch (err) {
+          setStatus(status, err.message);
+        }
+      });
+
+      root.querySelector("#panel-up").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const status = e.target.querySelector(".status");
+        if (!validateForm(e.target)) return setStatus(status, "Check the highlighted fields.");
+        try {
+          await register({ name: e.target.name.value, email: e.target.email.value, password: e.target.password.value });
+          afterSignIn();
+        } catch (err) {
+          setStatus(status, err.message);
+        }
+      });
+
+      root.querySelectorAll("[data-demo]").forEach((b) =>
+        b.addEventListener("click", () => {
+          signInDemo(b.dataset.demo);
+          if (b.dataset.demo === "admin") location.href = "admin.html";
+          else afterSignIn();
+        }),
+      );
+    }
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en-MY">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin | Tukang Hardware (demo)</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script type="module" src="assets/layout.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header data-site-header></header>
+
+  <main id="main" class="wrap section">
+    <h1>Admin</h1>
+    <p class="muted">Changes here are saved in this browser only. <button type="button" class="btn btn-secondary btn-small" id="reset">Restore the original catalogue</button></p>
+
+    <div class="tabs" role="tablist" aria-label="Admin sections">
+      <button type="button" role="tab" id="tab-products" aria-controls="products" aria-selected="true">Products</button>
+      <button type="button" role="tab" id="tab-orders" aria-controls="orders" aria-selected="false" tabindex="-1">Orders</button>
+    </div>
+
+    <section id="products" role="tabpanel" aria-labelledby="tab-products">
+      <div class="layout-2">
+        <div>
+          <div class="table-wrap">
+            <table class="data">
+              <caption class="visually-hidden">Products</caption>
+              <thead><tr><th scope="col"><span class="visually-hidden">Image</span></th><th scope="col">Name</th><th scope="col" class="num">Price</th><th scope="col" class="num">Stock</th><th scope="col">Actions</th></tr></thead>
+              <tbody id="product-rows"></tbody>
+            </table>
+          </div>
+          <p class="status" id="list-status" role="status"></p>
+        </div>
+
+        <form class="panel" id="editor" novalidate aria-labelledby="editor-title">
+          <h2 id="editor-title">Add a product</h2>
+          <input type="hidden" name="pid">
+          <div class="field">
+            <label for="p-name">Name</label>
+            <input type="text" id="p-name" name="pname" required maxlength="80" data-error="Enter a product name.">
+          </div>
+          <div class="field">
+            <label for="p-category">Category</label>
+            <select id="p-category" name="category" required></select>
+          </div>
+          <div class="field">
+            <label for="p-price">Price (RM)</label>
+            <input type="number" id="p-price" name="price" required min="0.1" max="99999" step="0.01" inputmode="decimal" data-error="Enter a price between RM0.10 and RM99,999.">
+          </div>
+          <div class="field">
+            <label for="p-stock">Stock</label>
+            <input type="number" id="p-stock" name="stock" required min="0" max="9999" step="1" inputmode="numeric" data-error="Enter a whole number from 0 to 9999.">
+          </div>
+          <div class="field">
+            <label for="p-desc">Description</label>
+            <textarea id="p-desc" name="description" required maxlength="400" data-error="Enter a short description."></textarea>
+          </div>
+          <div class="field">
+            <label for="p-image">Photo</label>
+            <select id="p-image" name="image" required></select>
+          </div>
+          <div class="field">
+            <label for="p-alt">Photo description <span class="hint">Read out by screen readers</span></label>
+            <input type="text" id="p-alt" name="imageAlt" required maxlength="140" data-error="Describe the photo in a few words.">
+          </div>
+          <div class="row-actions">
+            <button class="btn" type="submit" id="save">Add product</button>
+            <button class="btn btn-secondary" type="button" id="cancel" hidden>Cancel edit</button>
+          </div>
+          <p class="status" id="editor-status" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <section id="orders" role="tabpanel" aria-labelledby="tab-orders" hidden>
+      <div id="order-list"></div>
+    </section>
+  </main>
+
+  <footer data-site-footer></footer>
+
+  <script type="module">
+    import { getProducts, getProduct, saveProduct, deleteProduct, resetCatalogue, getOrders, setOrderStatus, slugify, CATEGORIES, formatPrice, formatDate } from "./assets/store.js";
+    import { escapeHtml, validateForm, setStatus, requireAdmin } from "./assets/layout.js";
+
+    if (requireAdmin()) {
+      const PHOTOS = ["hammer", "wrenchadjustable", "wrench", "vaultpipe", "screwdriver", "measuretape", "boxcutter", "screws", "stapler", "perforator"];
+      const STATUSES = ["Received (demo)", "Packed", "Out for delivery", "Ready for collection", "Completed", "Cancelled"];
+      const form = document.getElementById("editor");
+
+      form.category.innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+      form.image.innerHTML = PHOTOS.map((p) => `<option value="img/${p}.jpg">${p}.jpg</option>`).join("");
+
+      function renderProducts() {
+        const rows = getProducts()
+          .map(
+            (p) => `<tr>
+              <td><img class="thumb" src="${escapeHtml(p.image)}" alt="" width="64" height="48"></td>
+              <td><a href="product.html?id=${encodeURIComponent(p.id)}">${escapeHtml(p.name)}</a></td>
+              <td class="num">${formatPrice(p.price)}</td>
+              <td class="num">${p.stock}</td>
+              <td><div class="row-actions">
+                <button type="button" class="btn btn-secondary btn-small" data-edit="${escapeHtml(p.id)}">Edit<span class="visually-hidden"> ${escapeHtml(p.name)}</span></button>
+                <button type="button" class="btn btn-danger btn-small" data-delete="${escapeHtml(p.id)}">Delete<span class="visually-hidden"> ${escapeHtml(p.name)}</span></button>
+              </div></td>
+            </tr>`,
+          )
+          .join("");
+        document.getElementById("product-rows").innerHTML = rows || `<tr><td colspan="5" class="empty">No products. Add one with the form.</td></tr>`;
+      }
+
+      function resetEditor() {
+        form.reset();
+        form.pid.value = "";
+        document.getElementById("editor-title").textContent = "Add a product";
+        document.getElementById("save").textContent = "Add product";
+        document.getElementById("cancel").hidden = true;
+        form.querySelectorAll("[aria-invalid]").forEach((f) => f.removeAttribute("aria-invalid"));
+        form.querySelectorAll(".field-error").forEach((f) => f.remove());
+      }
+
+      document.getElementById("product-rows").addEventListener("click", (e) => {
+        const edit = e.target.closest("[data-edit]");
+        const del = e.target.closest("[data-delete]");
+        if (edit) {
+          const p = getProduct(edit.dataset.edit);
+          resetEditor();
+          form.pid.value = p.id;
+          form.pname.value = p.name;
+          form.category.value = p.category;
+          form.price.value = p.price;
+          form.stock.value = p.stock;
+          form.description.value = p.description;
+          form.image.value = p.image;
+          form.imageAlt.value = p.imageAlt;
+          document.getElementById("editor-title").textContent = `Edit ${p.name}`;
+          document.getElementById("save").textContent = "Save changes";
+          document.getElementById("cancel").hidden = false;
+          form.pname.focus();
+        }
+        if (del) {
+          const p = getProduct(del.dataset.delete);
+          if (!confirm(`Delete "${p.name}" from the catalogue? You can bring it back with "Restore the original catalogue".`)) return;
+          deleteProduct(p.id);
+          renderProducts();
+          setStatus(document.getElementById("list-status"), `Deleted ${p.name}.`, true);
+          document.querySelector("#product-rows button, #editor input")?.focus();
+        }
+      });
+
+      document.getElementById("cancel").addEventListener("click", () => { resetEditor(); form.pname.focus(); });
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const status = document.getElementById("editor-status");
+        if (!validateForm(form)) return setStatus(status, "Check the highlighted fields.");
+        const existing = form.pid.value ? getProduct(form.pid.value) : null;
+        let id = existing?.id ?? slugify(form.pname.value);
+        if (!existing) {
+          let n = 2;
+          const base = id || "product";
+          while (getProduct(id)) id = `${base}-${n++}`;
+        }
+        saveProduct({
+          ...(existing ?? { specs: {} }),
+          id,
+          name: form.pname.value.trim(),
+          category: form.category.value,
+          price: Math.round(Number(form.price.value) * 100) / 100,
+          stock: Number.parseInt(form.stock.value, 10),
+          description: form.description.value.trim(),
+          image: form.image.value,
+          imageAlt: form.imageAlt.value.trim(),
+        });
+        renderProducts();
+        setStatus(status, existing ? "Changes saved." : "Product added.", true);
+        resetEditor();
+      });
+
+      document.getElementById("reset").addEventListener("click", () => {
+        if (!confirm("Replace the catalogue with the original ten products? Your product edits will be lost. Orders are kept.")) return;
+        resetCatalogue();
+        renderProducts();
+        resetEditor();
+        setStatus(document.getElementById("list-status"), "Original catalogue restored.", true);
+      });
+
+      function renderOrders() {
+        const orders = getOrders();
+        document.getElementById("order-list").innerHTML = orders.length
+          ? orders
+              .map(
+                (o) => `<article class="panel order">
+                  <header><strong class="code">${escapeHtml(o.id)}</strong><span class="muted">${formatDate(o.createdAt)}</span></header>
+                  <p>${o.lines.map((l) => `${escapeHtml(l.name)} x ${l.qty}`).join(", ")}</p>
+                  <p><strong>${formatPrice(o.total)}</strong> &middot; ${escapeHtml(o.contact.name)} &middot; ${o.delivery === "door" ? "Door delivery" : "Self collection"}</p>
+                  <div class="field" style="max-width:260px;margin:0">
+                    <label for="st-${escapeHtml(o.id)}">Status</label>
+                    <select id="st-${escapeHtml(o.id)}" data-order="${escapeHtml(o.id)}">
+                      ${STATUSES.map((s) => `<option${s === o.status ? " selected" : ""}>${s}</option>`).join("")}
+                    </select>
+                  </div>
+                </article>`,
+              )
+              .join("")
+          : `<p class="empty">No orders yet. Place one from the shop to see it here.</p>`;
+      }
+
+      document.getElementById("order-list").addEventListener("change", (e) => {
+        const sel = e.target.closest("[data-order]");
+        if (sel) setOrderStatus(sel.dataset.order, sel.value);
+      });
+
+      const tabs = [...document.querySelectorAll('[role="tab"]')];
+      function select(tab) {
+        tabs.forEach((t) => {
+          const on = t === tab;
+          t.setAttribute("aria-selected", String(on));
+          t.tabIndex = on ? 0 : -1;
+          document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+        });
+        if (tab.id === "tab-orders") renderOrders();
+        tab.focus();
+      }
+      tabs.forEach((t, i) => {
+        t.addEventListener("click", () => select(t));
+        t.addEventListener("keydown", (e) => {
+          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+            e.preventDefault();
+            select(tabs[(i + 1) % tabs.length]);
+          }
+        });
+      });
+
+      renderProducts();
+    }
+  </script>
+</body>
+</html>

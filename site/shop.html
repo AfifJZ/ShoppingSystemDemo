@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en-MY">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shop | Tukang Hardware (demo)</title>
+  <meta name="description" content="All products in the Tukang Hardware demo store.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script type="module" src="assets/layout.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header data-site-header></header>
+
+  <main id="main" class="wrap section">
+    <h1>All products</h1>
+
+    <form class="toolbar" id="filters" role="search" aria-label="Filter products">
+      <div class="field">
+        <label for="q">Search</label>
+        <input type="search" id="q" name="q" placeholder="For example: wrench">
+      </div>
+      <div class="field">
+        <label for="category">Category</label>
+        <select id="category" name="category"></select>
+      </div>
+      <div class="field">
+        <label for="sort">Sort by</label>
+        <select id="sort" name="sort">
+          <option value="name">Name, A to Z</option>
+          <option value="price-asc">Price, low to high</option>
+          <option value="price-desc">Price, high to low</option>
+        </select>
+      </div>
+    </form>
+
+    <p class="muted small" id="result-count" role="status"></p>
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <footer data-site-footer></footer>
+
+  <script type="module">
+    import { getProducts, CATEGORIES } from "./assets/store.js";
+    import { productCard } from "./assets/layout.js";
+
+    const form = document.getElementById("filters");
+    const params = new URLSearchParams(location.search);
+
+    form.category.innerHTML =
+      `<option value="">All categories</option>` +
+      Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+    form.q.value = params.get("q") ?? "";
+    form.category.value = CATEGORIES[params.get("category")] ? params.get("category") : "";
+    form.sort.value = params.get("sort") ?? "name";
+
+    function render() {
+      const q = form.q.value.trim().toLowerCase();
+      const cat = form.category.value;
+      const sorters = {
+        name: (a, b) => a.name.localeCompare(b.name),
+        "price-asc": (a, b) => a.price - b.price,
+        "price-desc": (a, b) => b.price - a.price,
+      };
+      const list = getProducts()
+        .filter((p) => !cat || p.category === cat)
+        .filter((p) => !q || `${p.name} ${p.description}`.toLowerCase().includes(q))
+        .sort(sorters[form.sort.value] ?? sorters.name);
+
+      document.getElementById("grid").innerHTML = list.length
+        ? list.map(productCard).join("")
+        : `<p class="empty">No products match. Try another word or clear the category.</p>`;
+      document.getElementById("result-count").textContent = `${list.length} product${list.length === 1 ? "" : "s"}`;
+
+      const next = new URLSearchParams();
+      if (q) next.set("q", form.q.value.trim());
+      if (cat) next.set("category", cat);
+      if (form.sort.value !== "name") next.set("sort", form.sort.value);
+      history.replaceState(null, "", next.size ? `?${next}` : location.pathname);
+    }
+
+    form.addEventListener("input", render);
+    form.addEventListener("submit", (e) => { e.preventDefault(); render(); });
+    render();
+  </script>
+</body>
+</html>

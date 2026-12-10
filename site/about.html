@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en-MY">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About this demo | Tukang Hardware (demo)</title>
+  <meta name="description" content="Who built the Tukang Hardware demo store, how it works and where the photos come from.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script type="module" src="assets/layout.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header data-site-header></header>
+
+  <main id="main" class="wrap">
+    <article class="prose">
+      <h1>About this demo</h1>
+      <p>Tukang Hardware is a student project: an online hardware shop built to practise front-end layout, cart logic, form handling and a simple admin tool. It is not a business. Nothing is for sale, nothing ships and no payment is taken.</p>
+
+      <h2 id="business">Business details</h2>
+      <p>Malaysian e-commerce rules ask online sellers to show who they are. For this demo, the honest answers are:</p>
+      <table>
+        <tbody>
+          <tr><th scope="row">Name</th><td>Tukang Hardware (fictional shop name)</td></tr>
+          <tr><th scope="row">Operated by</th><td>The GitHub user AfifJZ, as a portfolio project</td></tr>
+          <tr><th scope="row">Company registration</th><td>None. This is not a registered business.</td></tr>
+          <tr><th scope="row">Address</th><td>None. There is no shop or warehouse.</td></tr>
+          <tr><th scope="row">Contact</th><td><a href="https://github.com/AfifJZ/ShoppingSystemDemo/issues" rel="noopener">GitHub issues for this project</a></td></tr>
+          <tr><th scope="row">Country</th><td>Malaysia (prices in ringgit)</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="demo">How the demo works</h2>
+      <ul>
+        <li>The site is plain HTML, CSS and JavaScript with no server. Your cart, accounts and orders are kept in your browser's local storage.</li>
+        <li>Checkout only offers cash on delivery, so the site never asks for card or bank details.</li>
+        <li>Placing an order reduces stock and adds the order to your account and to the admin view.</li>
+        <li>The admin view is open to anyone through the "Open the admin view" button on the <a href="account.html">account page</a>. Edits only affect your own browser.</li>
+        <li>You can wipe everything from the account page with "Delete all data stored by this site".</li>
+      </ul>
+      <p>An earlier version of the project used Node.js, Express and MySQL with a Stripe test checkout. That code is kept in the <a href="https://github.com/AfifJZ/ShoppingSystemDemo" rel="noopener">repository</a> under <span class="code">OnlineShop_FInale/</span>.</p>
+
+      <h2 id="credits">Photo credits</h2>
+      <p>Product and banner photos are stock photographs collected from free stock photo libraries during the original coursework. None are AI generated. The original source links were not recorded, so they are listed here as unverified. If you own one of these photos and want it credited differently or removed, open a GitHub issue and it will be changed.</p>
+      <ul>
+        <li>Banner: drill bit set on a workbench</li>
+        <li>Products: claw hammer, adjustable wrench, ring spanner, pipe wrench, flat screwdriver, tape measure, utility knife, wood screws, stapler, paper punch</li>
+      </ul>
+      <p>The logo and icons were drawn for this project as simple SVG shapes.</p>
+    </article>
+  </main>
+
+  <footer data-site-footer></footer>
+</body>
+</html>
