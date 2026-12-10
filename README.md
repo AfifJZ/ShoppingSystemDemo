@@ -77,7 +77,9 @@ Runs the API tests in `test/` against an in-memory database: workspace isolation
 
 ## Deploy
 
-Any host that runs a long-lived Node.js 22.13+ process with a writable disk works, for example Render, Railway or Fly.io. Set `TRUST_PROXY=1` there, and point `DB_PATH` at the persistent volume. Serverless platforms that do not keep files between requests are not a good fit for the SQLite database.
+**Vercel (as set up in this repo).** `vercel.json` serves `site/` as static files and rewrites `/api/*` to one function, `api/index.mjs`, which runs the same app. The database is a SQLite file in the function's `/tmp`, which belongs to one function instance: when Vercel starts a fresh instance, carts and orders start over. That is acceptable for this demo, whose data only lasts 24 hours anyway. Optional environment variables in the Vercel project: `STRIPE_SECRET_KEY` (test key), `PUBLIC_URL`, `STAFF_EMAIL`, `STAFF_PASSWORD`.
+
+**A normal Node host** (Render, Railway, Fly.io) keeps data properly: run `npm start`, set `TRUST_PROXY=1`, and point `DB_PATH` at a persistent volume.
 
 ## Design
 
