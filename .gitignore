@@ -1,0 +1,5 @@
+node_modules/
+OnlineShop_FInale/build/
+OnlineShop_FInale/nbproject/private/
+.env
+.vercel
